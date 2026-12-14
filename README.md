@@ -56,7 +56,7 @@ Java 21, Maven, and the `dempsay` parent plus `exceptional` /
 `dempsay.org` ecosystem):
 
 ```bash
-mvn clean install
+JAVA_HOME="$(/usr/libexec/java_home -v 21)" mvn clean install
 ```
 
 That runs the test suite — endpoint tests stand up a real
@@ -87,7 +87,7 @@ HEED_API_KEY_FILE=/path/to/heed_api_key \
 Docker Compose uses `compose.yaml`, persists `/data`, and reads the key from
 `secrets/heed_api_key` (create that file with mode 0600). The image is
 runtime-only — there is no Maven stage in the Dockerfile — so build the
-`-exec` jar on the host first (`mvn clean install`), then `docker compose up`.
+`-exec` jar on the host first (`JAVA_HOME="$(/usr/libexec/java_home -v 21)" mvn clean install`), then `docker compose up`.
 The clean build is intentional: the Dockerfile wildcard expects one executable
 jar in `heed-app/target`. The
 Java service is containerized; the native Swift agent remains outside Docker on
