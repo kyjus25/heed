@@ -3,6 +3,7 @@ package org.dempsay.heed;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,7 +14,9 @@ import java.util.Comparator;
 import java.util.List;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import org.dempsay.aether.api.access.AetherPrincipal;
 import org.dempsay.aether.api.store.AetherAck;
@@ -56,6 +59,9 @@ public class DailySummarizerTest {
     // before 2026-12-06 is owed for summarization.
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-12-06T15:00:00Z"), ZoneOffset.UTC);
+
+    @Rule
+    public TemporaryFolder temporary = new TemporaryFolder();
 
     private CheckInEntryStore entries;
     private MappingRecordStore mappings;
@@ -398,6 +404,49 @@ public class DailySummarizerTest {
         assertTrue(stored.wasNoError());
         assertEquals(1, stored.response().size());
         assertEquals(List.of("e1"), stored.response().get(0).entryIds());
+    }
+
+    /**
+     * The filesystem store path persists {@code LocalDate} fields
+     * (issue #18): a summarization pass over a filesystem-backed
+     * store graph writes watermarks and unmatched posts carrying
+     * {@code LocalDate} days, and a reopened store graph reads them
+     * back with the same values. This is the regression test for the
+     * Aether 1.0.1 Gson configuration; before that release the
+     * append failed with a Gson reflection error on
+     * {@code java.time.LocalDate}.
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void filesystemStoresPersistLocalDateDaysAcrossRestart() throws Exception {
+        final Path root = temporary.newFolder().toPath();
+        final HeedStoreGraph first = HeedStoreFactory.create(true, root);
+        assertTrue(first.entries().append(entry("e1", "2026-12-03T20:00:00Z",
+                List.of(new SubTaskSplit("st-1", Duration.ofMinutes(30))))).wasNoError());
+        assertTrue(first.entries().append(entry("e2", "2026-12-04T19:00:00Z",
+                List.of())).wasNoError());
+
+        final DailySummarizer job = new DailySummarizer(first.entries(), first.mappings(),
+                new FakeSubTaskCatalog().seed(new SubTask("st-1", "Focus work")),
+                first.summaries(), first.unmatchedPosts(), WorkingHours.defaults(), CLOCK);
+        final ExceptionalResponse<Integer> ran = job.summarize();
+        assertTrue(ran.wasNoError());
+        assertEquals(Integer.valueOf(3), ran.response());
+
+        // Reopen the same data directory: the persisted watermarks
+        // and posts must read back with their LocalDate days intact.
+        final HeedStoreGraph reopened = HeedStoreFactory.create(true, root);
+        final ExceptionalResponse<List<DailySummary>> watermarks = reopened.summaries().findAll();
+        assertTrue(watermarks.wasNoError());
+        assertEquals(List.of(LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 4),
+                        LocalDate.of(2026, 12, 5)),
+                watermarks.response().stream().map(DailySummary::day).sorted().toList());
+        final ExceptionalResponse<List<UnmatchedPost>> stored = reopened.unmatchedPosts().findAll();
+        assertTrue(stored.wasNoError());
+        assertEquals(1, stored.response().size());
+        assertEquals(LocalDate.of(2026, 12, 4), stored.response().get(0).day());
+        assertEquals(List.of("e2"), stored.response().get(0).entryIds());
     }
 
     private CheckInEntry entry(final String id, final String timestamp,
