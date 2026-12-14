@@ -127,6 +127,23 @@ public class HttpAdapterTest {
         adapter.close();
     }
 
+    @Test
+    public void unauthenticatedContextGuardsHandlerExceptions() throws Exception {
+        final HttpAdapter adapter = startPingAdapter();
+        adapter.createUnauthenticatedContext("/boom", (final HttpExchange exchange) -> {
+            throw new IllegalStateException("handler exploded");
+        });
+        final HttpRequest request = HttpRequest.newBuilder(URI.create(
+                "http://" + adapter.address().getHostString()
+                        + ":" + adapter.address().getPort() + "/boom"))
+                .GET()
+                .build();
+        final HttpResponse<Void> response = HttpClient.newHttpClient()
+                .send(request, HttpResponse.BodyHandlers.discarding());
+        assertEquals(500, response.statusCode());
+        adapter.close();
+    }
+
     private static HttpAdapter startPingAdapter() {
         final ExceptionalResponse<HttpAdapter> response = HttpAdapter.start(new HeedConfig(
                 InetAddress.getLoopbackAddress(),
