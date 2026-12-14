@@ -142,8 +142,12 @@ It reads the API key from the first source that supplies one: the
 (used only when owned by the current user with mode `0600`), then the
 macOS Keychain last (reading or changing it can trip endpoint-security
 tooling on managed machines; add it with `security add-generic-password
--s org.dempsay.heed.agent -a api-key -w`) and talks to
-`http://10.6.66.221:18765`. If the key is
+-s org.dempsay.heed.agent -a api-key -w`). The service base URL is
+resolved the same way — `HEED_SERVICE_URL` environment variable, then
+`~/.config/heed/service-url`, then the built-in default
+`http://10.6.66.221:18765` — so a binary copied to another machine can
+point at a different Studio without a rebuild; an explicitly configured
+but invalid URL fails startup closed. If the key is
 missing or rejected, the menu bar shows a warning and everything you
 answer queues locally (14 days, `~/Library/Application Support/Heed/
 offline-queue.json`) until it can sync, rather than syncing with a

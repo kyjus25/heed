@@ -9,8 +9,17 @@ import HeedAgent
 @main
 struct HeedAgentMain {
     static func main() {
-        guard let baseURL = URL(string: HeedDefaults.serviceBaseURLString) else {
-            fail("invalid service base URL", code: 1)
+        // The service base URL comes from the first source that supplies
+        // one: HEED_SERVICE_URL, then ~/.config/heed/service-url, then the
+        // built-in default. An explicitly configured but invalid value fails
+        // closed rather than silently talking to the default address.
+        let baseURL: URL
+        do {
+            baseURL = try ServiceURLResolver(log: { note($0) }).resolve()
+        } catch let error as ServiceURLError {
+            fail("invalid service base URL (\(error)); set \(ServiceURLResolver.environmentVariable) or write ~/.config/heed/service-url", code: 1)
+        } catch {
+            fail("cannot resolve service base URL: \(error)", code: 1)
         }
         // The API key is read from the first source that supplies one:
         // HEED_API_KEY, then ~/.config/heed/api-key (0600, current user),
