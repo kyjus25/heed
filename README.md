@@ -59,6 +59,12 @@ Java 21, Maven, and the `dempsay` parent plus `exceptional` /
 JAVA_HOME="$(/usr/libexec/java_home -v 21)" mvn clean install
 ```
 
+The `JAVA_HOME` prefix is macOS-specific: `/usr/libexec/java_home` is a macOS
+helper that selects the JDK 21 installation. On Linux, set `JAVA_HOME` to your
+JDK 21 path instead (e.g. `export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`)
+or run `mvn` directly if the default JDK is already 21. Heed builds are
+Studio-only (macOS) in practice, so the macOS form is the canonical one here.
+
 That runs the test suite — endpoint tests stand up a real
 `HttpServer` on loopback and hit it with a real `HttpClient`, because
 a stub that agrees with your assumptions is not a test.
