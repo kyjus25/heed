@@ -1,6 +1,10 @@
 # TODO — Heed
 
-Implementation order, derived from PRD.md v0.2. Backend first: the Swift agent depends on the service's HTTP contract. Each item is sized for one implementation run.
+The task list is [GitHub Issues](https://github.com/sdempsay/heed/issues). Status lives on GitHub, not in this file.
+
+---
+
+The list below is frozen history (pre-2026-12-14). Do not edit it; file or update a GitHub issue instead.
 
 ## Groundwork
 

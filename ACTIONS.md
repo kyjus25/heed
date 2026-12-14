@@ -7,8 +7,8 @@
 - Added tests for creation, canned text/timestamp, notification, and refusal to replace an existing prompt.
 - Verification: `swift test` green (136 tests).
 
-Running log of work done in this repo. Read this first to establish history;
-see TODO.md for what needs doing next.
+**Frozen as of 2026-12-14.** New work logs go in comments on the GitHub issue
+for that work. This file is kept as history only.
 
 ## 2026-12-09 — TODO item 16: offline mode, queue, and Keychain auth (Swift agent)
 

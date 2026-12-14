@@ -173,7 +173,7 @@ a per-agent key, never the shared one. Successful POSTs return 200;
 
 Backend items 2–13, 18, and 19 are done and test-covered. The Swift
 agent's presence sensing, prompt UI, policy polling, offline queue, and
-Keychain authentication (items 14–16) are done and test-covered. The
-TODO list is [`TODO.md`](TODO.md), the work log is [`ACTIONS.md`](ACTIONS.md),
-and neither is decorative — they are how this repo remembers what it did
-and why.
+Keychain authentication (items 14–16) are done and test-covered. The task
+list is [GitHub Issues](https://github.com/sdempsay/heed/issues) and work
+logs live in issue comments; [`ACTIONS.md`](ACTIONS.md) and
+[`TODO.md`](TODO.md) are kept as frozen history.
