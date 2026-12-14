@@ -24,11 +24,13 @@ import org.junit.Test;
 import org.dempsay.heed.api.CheckInEntry;
 import org.dempsay.heed.api.DailySummary;
 import org.dempsay.heed.api.PresenceEvent;
+import org.dempsay.heed.api.SubTask;
 import org.dempsay.heed.api.WorkingHours;
 import org.dempsay.heed.core.config.HeedConfig;
 import org.dempsay.heed.core.port.CheckInEntryStore;
 import org.dempsay.heed.core.port.DailySummaryStore;
 import org.dempsay.heed.core.port.PresenceEventStore;
+import org.dempsay.heed.core.port.SubTaskCatalog;
 import org.dempsay.heed.core.service.DailySummarizer;
 import org.dempsay.heed.store.HeedStoreFactory;
 import org.dempsay.heed.store.HeedStoreGraph;
@@ -318,6 +320,77 @@ public class PresenceEventsEndpointTest {
         assertEquals(LocalDate.of(2026, 12, 30), watermarks.response().get(0).day());
     }
 
+    /**
+     * A batch containing an active event still returns 200 and persists
+     * the event when the daily summarization job throws an unchecked
+     * exception (e.g. a live Jira read failing): the job's outcome must
+     * never change the accepted batch's response (FR-11).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void summarizerFailureDoesNotPreventTheResponse() throws Exception {
+        final HeedStoreGraph stores = HeedStoreFactory.create(false, null);
+        final PresenceEventStore eventStore = stores.presenceEvents();
+        final ExceptionalResponse<HttpAdapter> started = HttpAdapter.start(new HeedConfig(
+                InetAddress.getLoopbackAddress(),
+                0,
+                WorkingHours.defaults(),
+                HeedConfig.DEFAULT_OLLAMA_URL,
+                "test-api-key",
+                HeedConfig.DEFAULT_IDLE_THRESHOLD,
+                HeedConfig.DEFAULT_MAX_CLOCK_SKEW,
+                HeedConfig.DEFAULT_INPUT_LULL));
+        assertTrue(started.wasNoError());
+        final HttpAdapter throwingAdapter = started.response();
+        throwingAdapter.createContext("/events", new PresenceEventsEndpoint(eventStore,
+                Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC),
+                HeedConfig.DEFAULT_MAX_CLOCK_SKEW,
+                new DailySummarizer(stores.entries(),
+                        stores.mappings(),
+                        new ThrowingSubTaskCatalog(),
+                        stores.summaries(),
+                        stores.unmatchedPosts(),
+                        WorkingHours.defaults(),
+                        Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC))));
+        try {
+            final String batch = """
+                    [{"id": "evt-throw", "type": "active", "timestamp": "2026-12-07T14:00:00Z", "zone": "America/Chicago"}]
+                    """;
+
+            assertEquals(200, postTo(throwingAdapter, batch, "test-api-key"));
+
+            final ExceptionalResponse<List<PresenceEvent>> all = eventStore.findAll();
+            assertTrue(all.wasNoError());
+            assertEquals(List.of("evt-throw"),
+                    all.response().stream().map(PresenceEvent::id).toList());
+        } finally {
+            throwingAdapter.close();
+        }
+    }
+
+    /**
+     * A handler that throws an unchecked exception is answered 500
+     * instead of the JDK server closing the connection with zero bytes.
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void handlerExceptionYields500() throws Exception {
+        adapter.createContext("/boom", exchange -> {
+            throw new IllegalStateException("handler exploded");
+        });
+        final HttpRequest request = HttpRequest.newBuilder(URI.create(
+                "http://" + adapter.address().getHostString()
+                        + ":" + adapter.address().getPort() + "/boom"))
+                .header(ApiKeys.HEADER, "test-api-key")
+                .GET()
+                .build();
+        final HttpResponse<Void> response = HttpClient.newHttpClient()
+                .send(request, HttpResponse.BodyHandlers.discarding());
+        assertEquals(500, response.statusCode());
+    }
+
     private int post(final String body, final String apiKey) throws Exception {
         return postTo(adapter, body, apiKey);
     }
@@ -346,5 +419,21 @@ public class PresenceEventsEndpointTest {
         }
         return HttpClient.newHttpClient()
                 .send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * A sub-task catalog stub whose read always throws an unchecked
+     * exception, mirroring a live Jira read failing inside the daily
+     * job. The endpoint's summarizer runs with this catalog, so the
+     * job throws before touching any store.
+     *
+     * @since 1.1.0
+     */
+    private static final class ThrowingSubTaskCatalog implements SubTaskCatalog {
+
+        @Override
+        public ExceptionalResponse<List<SubTask>> findAll() {
+            throw new IllegalStateException("catalog exploded");
+        }
     }
 }

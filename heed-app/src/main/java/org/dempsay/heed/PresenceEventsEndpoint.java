@@ -52,6 +52,9 @@ public final class PresenceEventsEndpoint implements HttpHandler {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    private static final System.Logger LOGGER = System.getLogger(
+            PresenceEventsEndpoint.class.getName());
+
     private final PresenceEventStore store;
     private final Clock clock;
     private final Duration maxClockSkew;
@@ -103,8 +106,15 @@ public final class PresenceEventsEndpoint implements HttpHandler {
         if (hasActiveEvent(parsed.response())) {
             // The first active event of the day triggers the daily
             // summary job (FR-11); its outcome never changes the
-            // accepted batch's response.
-            summarizer.summarize();
+            // accepted batch's response. The job runs inside an
+            // ExceptionalSupplier so an unchecked failure escaping it
+            // (e.g. a live Jira read) can never prevent send() below:
+            // the JDK server would otherwise close the connection with
+            // zero bytes and no response.
+            ExceptionalSupplier.of(summarizer::summarize)
+                    .with(error -> LOGGER.log(System.Logger.Level.WARNING,
+                            "Daily summarization job failed", error))
+                    .execute();
         }
         send(exchange, 200);
     }
