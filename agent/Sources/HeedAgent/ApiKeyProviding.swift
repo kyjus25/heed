@@ -56,6 +56,10 @@ public struct SecurityKeychainReader: KeychainReading {
 /// plaintext-file fallback: if the Keychain has no key, the lookup fails.
 /// Store it with
 /// `security add-generic-password -s org.dempsay.heed.agent -a api-key -w`.
+/// In production the agent uses `ChainedApiKeyProvider`, which tries the
+/// environment and a 0600 file before this provider; the Keychain is the
+/// last resort because reading or changing it can trip endpoint-security
+/// tooling on managed machines.
 public struct KeychainApiKeyProvider: ApiKeyProviding {
     private let reader: any KeychainReading
     private let service: String
@@ -81,5 +85,102 @@ public struct KeychainApiKeyProvider: ApiKeyProviding {
         let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw ApiKeyError.keyMalformed }
         return key
+    }
+}
+
+/// Reads the API key from the first source that supplies a non-empty value:
+/// the `HEED_API_KEY` environment variable, then the file
+/// `~/.config/heed/api-key` (used only when owned by the current user with
+/// mode `0600`), then the macOS Keychain. The Keychain is consulted last
+/// because reading or changing it can trip endpoint-security tooling on
+/// managed machines. The first successful key is cached, so the Keychain is
+/// touched at most once per process and never when the environment or file
+/// supplied the key.
+public struct ChainedApiKeyProvider: ApiKeyProviding {
+    /// Environment variable holding the key.
+    public static let environmentVariable = "HEED_API_KEY"
+
+    /// File consulted after the environment variable.
+    public static let keyFileURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".config/heed/api-key", isDirectory: false)
+
+    private let environment: [String: String]
+    private let fileURL: URL
+    private let keychain: any ApiKeyProviding
+    private let fileAttributes: @Sendable (URL) throws -> [FileAttributeKey: Any]
+    private let fileContents: @Sendable (URL) throws -> Data
+    private let log: @Sendable (String) -> Void
+    private let cache = KeyCache()
+
+    private final class KeyCache: @unchecked Sendable {
+        let lock = NSLock()
+        var value: String?
+    }
+
+    /// Creates a provider. Every seam is injectable for tests; the defaults
+    /// are the production sources.
+    public init(environment: [String: String] = ProcessInfo.processInfo.environment,
+                fileURL: URL = ChainedApiKeyProvider.keyFileURL,
+                keychain: any ApiKeyProviding = KeychainApiKeyProvider(),
+                fileAttributes: (@Sendable (URL) throws -> [FileAttributeKey: Any])? = nil,
+                fileContents: (@Sendable (URL) throws -> Data)? = nil,
+                log: (@Sendable (String) -> Void)? = nil) {
+        self.environment = environment
+        self.fileURL = fileURL
+        self.keychain = keychain
+        self.fileAttributes = fileAttributes ?? {
+            try FileManager.default.attributesOfItem(atPath: $0.path)
+        }
+        self.fileContents = fileContents ?? { try Data(contentsOf: $0) }
+        self.log = log ?? { _ in }
+    }
+
+    public func apiKey() throws -> String {
+        cache.lock.lock()
+        defer { cache.lock.unlock() }
+        if let cached = cache.value { return cached }
+        let key = try resolve()
+        cache.value = key
+        return key
+    }
+
+    private func resolve() throws -> String {
+        if let key = trimmed(environment[Self.environmentVariable] ?? "") {
+            return key
+        }
+        if let key = readFile() {
+            return key
+        }
+        return try keychain.apiKey()
+    }
+
+    /// Returns the trimmed file key, or nil when the file is absent, has an
+    /// unsafe owner or mode, or is empty. Never logs the key itself.
+    private func readFile() -> String? {
+        do {
+            let attributes = try fileAttributes(fileURL)
+            guard let owner = attributes[.ownerAccountID] as? UInt32,
+                  owner == getuid(),
+                  let mode = attributes[.posixPermissions] as? Int,
+                  mode == 0o600 else {
+                log("skipping \(fileURL.path): must be owned by the current user with mode 0600")
+                return nil
+            }
+            let data = try fileContents(fileURL)
+            guard let text = String(data: data, encoding: .utf8) else {
+                log("skipping \(fileURL.path): not UTF-8 text")
+                return nil
+            }
+            return trimmed(text)
+        } catch {
+            // A missing file is the normal "not configured here" case; any
+            // other read failure also falls through to the Keychain.
+            return nil
+        }
+    }
+
+    private func trimmed(_ text: String) -> String? {
+        let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return key.isEmpty ? nil : key
     }
 }

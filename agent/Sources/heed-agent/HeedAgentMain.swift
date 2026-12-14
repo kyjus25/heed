@@ -12,14 +12,17 @@ struct HeedAgentMain {
         guard let baseURL = URL(string: HeedDefaults.serviceBaseURLString) else {
             fail("invalid service base URL", code: 1)
         }
-        // The API key lives in the Keychain only; there is no file fallback.
-        let apiKeyProvider = KeychainApiKeyProvider()
+        // The API key is read from the first source that supplies one:
+        // HEED_API_KEY, then ~/.config/heed/api-key (0600, current user),
+        // then the Keychain last (it can trip endpoint-security tooling).
+        let apiKeyProvider = ChainedApiKeyProvider()
         do {
             _ = try apiKeyProvider.apiKey()
         } catch {
-            // Not fatal: data queues locally and the menu bar warns until the
-            // key is added to the Keychain.
-            note("cannot read API key from Keychain (\(error)); add it with: security add-generic-password -s \(HeedDefaults.keychainService) -a \(HeedDefaults.keychainAccount) -w")
+            // Not fatal: data queues locally and the menu bar warns until a
+            // key exists. Add one with: security add-generic-password -s
+            // \(HeedDefaults.keychainService) -a \(HeedDefaults.keychainAccount) -w
+            note("cannot read API key (\(error)); set \(ChainedApiKeyProvider.environmentVariable), write ~/.config/heed/api-key (mode 0600), or add it to the Keychain: security add-generic-password -s \(HeedDefaults.keychainService) -a \(HeedDefaults.keychainAccount) -w")
         }
 
         // Cached backend configuration (if any) seeds the presence idle
