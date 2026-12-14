@@ -152,14 +152,17 @@ final class ChainedApiKeyProviderTests: XCTestCase {
 
     func testKeychainIsLastResort() throws {
         let url = directory.appendingPathComponent("missing")
+        let warnings = WarningLog()
         let keychain = FakeApiKeyProvider(key: "chainkey")
         let provider = ChainedApiKeyProvider(
             environment: [:],
             fileURL: url,
             keychain: keychain,
-            fileAttributes: { try realAttributesForTest($0) })
+            fileAttributes: { try realAttributesForTest($0) },
+            log: { warnings.messages.append($0) })
         XCTAssertEqual(try provider.apiKey(), "chainkey")
         XCTAssertEqual(keychain.calls, 1)
+        XCTAssertEqual(warnings.messages, [], "a missing file is the normal case and must stay silent")
     }
 
     func testEmptyOrWhitespaceValuesFallThrough() throws {
@@ -216,15 +219,18 @@ final class ChainedApiKeyProviderTests: XCTestCase {
     }
 
     func testKeychainIsNotTouchedWhenCached() throws {
+        let warnings = WarningLog()
         let keychain = FakeApiKeyProvider(key: "chainkey")
         let provider = ChainedApiKeyProvider(
             environment: [:],
             fileURL: directory.appendingPathComponent("missing"),
             keychain: keychain,
-            fileAttributes: { try realAttributesForTest($0) })
+            fileAttributes: { try realAttributesForTest($0) },
+            log: { warnings.messages.append($0) })
         XCTAssertEqual(try provider.apiKey(), "chainkey")
         XCTAssertEqual(try provider.apiKey(), "chainkey")
         XCTAssertEqual(keychain.calls, 1)
+        XCTAssertEqual(warnings.messages, [], "a missing file is the normal case and must stay silent")
     }
 
     func testKeychainFailurePropagatesWhenNothingElseHasAKey() {
