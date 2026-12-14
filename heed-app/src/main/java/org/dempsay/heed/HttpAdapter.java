@@ -20,6 +20,10 @@ import org.dempsay.utils.exceptional.api.ExceptionalSupplier;
  * @since 1.0.0
  */
 public final class HttpAdapter implements AutoCloseable {
+
+    private static final System.Logger LOGGER = System.getLogger(
+            HttpAdapter.class.getName());
+
     private final HttpServer server;
     private final ApiKeys apiKeys;
 
@@ -81,6 +85,11 @@ public final class HttpAdapter implements AutoCloseable {
      * Creates a context whose handler runs only for requests carrying a
      * valid API key; all other requests are answered 401.
      *
+     * <p>The handler runs inside an {@link ExceptionalSupplier} guard:
+     * any exception escaping it is logged and answered 500, so the JDK
+     * server can never close the connection with zero bytes and no
+     * response.
+     *
      * @param path context path, e.g. {@code /events}
      * @param handler handler to run for authenticated requests
      * @since 1.0.0
@@ -92,7 +101,18 @@ public final class HttpAdapter implements AutoCloseable {
                 exchange.close();
                 return;
             }
-            handler.handle(exchange);
+            final ExceptionalResponse<Boolean> handled = ExceptionalSupplier
+                    .of(() -> {
+                        handler.handle(exchange);
+                        return Boolean.TRUE;
+                    })
+                    .with(error -> LOGGER.log(System.Logger.Level.ERROR,
+                            "Handler for " + path + " failed", error))
+                    .execute();
+            if (handled.wasError()) {
+                exchange.sendResponseHeaders(500, -1);
+                exchange.close();
+            }
         });
     }
 
