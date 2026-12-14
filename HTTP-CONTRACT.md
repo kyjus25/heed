@@ -10,7 +10,7 @@ This is a single-user LAN contract. The Java service is authoritative for persis
 
 - Plain HTTP on the trusted LAN; no host discovery in the first release.
 - Every request requires `X-Heed-Api-Key`.
-- Swift reads the key from the macOS Keychain only (generic password, service `org.dempsay.heed.agent`, account `api-key`). There is no plaintext-file fallback; if the Keychain has no key, Swift queues locally and warns.
+- Swift reads the key from the first source that supplies one: the `HEED_API_KEY` environment variable, then `~/.config/heed/api-key` (used only when owned by the current user with mode `0600`), then the macOS Keychain (generic password, service `org.dempsay.heed.agent`, account `api-key`) last. If no source has a key, Swift queues locally and warns.
 
 - All JSON requests and JSON responses use `Content-Type: application/json`.
 - Timestamps are ISO-8601 strings representing UTC instants, normally ending in `Z`.

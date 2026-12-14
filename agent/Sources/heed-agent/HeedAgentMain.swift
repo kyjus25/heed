@@ -15,7 +15,8 @@ struct HeedAgentMain {
         // The API key is read from the first source that supplies one:
         // HEED_API_KEY, then ~/.config/heed/api-key (0600, current user),
         // then the Keychain last (it can trip endpoint-security tooling).
-        let apiKeyProvider = ChainedApiKeyProvider()
+        // Warnings (e.g. a skipped unsafe key file) go to stderr.
+        let apiKeyProvider = ChainedApiKeyProvider(log: { note($0) })
         do {
             _ = try apiKeyProvider.apiKey()
         } catch {
@@ -116,7 +117,7 @@ struct HeedAgentMain {
         }
     }
 
-    private static func note(_ message: String) {
+    private nonisolated static func note(_ message: String) {
         FileHandle.standardError.write(Data("heed-agent: \(message)\n".utf8))
     }
 

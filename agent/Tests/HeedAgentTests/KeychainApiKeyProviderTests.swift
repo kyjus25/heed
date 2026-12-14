@@ -236,4 +236,23 @@ final class ChainedApiKeyProviderTests: XCTestCase {
             fileAttributes: { try realAttributesForTest($0) })
         XCTAssertThrowsError(try provider.apiKey())
     }
+
+    func testFileReadErrorIsLoggedAndFallsThrough() throws {
+        // A file that exists with safe attributes but whose contents cannot
+        // be read (here: the seam throws) must warn, not stay silent.
+        let url = try writeFile("filekey")
+        let warnings = WarningLog()
+        let keychain = FakeApiKeyProvider(key: "chainkey")
+        let provider = ChainedApiKeyProvider(
+            environment: [:],
+            fileURL: url,
+            keychain: keychain,
+            fileAttributes: { try realAttributesForTest($0) },
+            fileContents: { _ in throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES)) },
+            log: { warnings.messages.append($0) })
+        XCTAssertEqual(try provider.apiKey(), "chainkey")
+        XCTAssertEqual(keychain.calls, 1)
+        XCTAssertEqual(warnings.messages.count, 1)
+        XCTAssertFalse(warnings.messages[0].contains("filekey"), "the key itself must never be logged")
+    }
 }

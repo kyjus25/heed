@@ -172,9 +172,13 @@ public struct ChainedApiKeyProvider: ApiKeyProviding {
                 return nil
             }
             return trimmed(text)
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
+            // A missing file is the normal "not configured here" case.
+            return nil
         } catch {
-            // A missing file is the normal "not configured here" case; any
-            // other read failure also falls through to the Keychain.
+            // Any other read failure (permissions, I/O) is worth a warning;
+            // fall through to the Keychain either way.
+            log("skipping \(fileURL.path): \(error)")
             return nil
         }
     }

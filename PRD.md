@@ -132,8 +132,10 @@ Two components, one contract:
   sub-tasks with a split.
 - `GET /week` — weekly rollup JSON.
 
-Auth: shared API key header (single user, LAN only). Key stored in
-Keychain on the Mac (not a plaintext config file). Studio listener binds
+Auth: shared API key header (single user, LAN only). Key read from the
+first source that supplies one: `HEED_API_KEY` env var, then
+`~/.config/heed/api-key` (only when owned by the current user with mode
+`0600`), then Keychain on the Mac last. Studio listener binds
 to the LAN interface, not 0.0.0.0. Per-agent key if possible so it can be
 revoked per device.
 
