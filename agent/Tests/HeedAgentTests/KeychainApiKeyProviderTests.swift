@@ -261,4 +261,59 @@ final class ChainedApiKeyProviderTests: XCTestCase {
         XCTAssertEqual(warnings.messages.count, 1)
         XCTAssertFalse(warnings.messages[0].contains("filekey"), "the key itself must never be logged")
     }
+
+    func testNotFoundIsRateLimitedAndNotReQueriedWithinTheInterval() throws {
+        let keychain = FakeApiKeyProvider(key: nil)
+        let provider = ChainedApiKeyProvider(
+            environment: [:],
+            fileURL: directory.appendingPathComponent("missing"),
+            keychain: keychain,
+            fileAttributes: { try realAttributesForTest($0) },
+            notFoundRetryInterval: 30)
+        for _ in 0..<5 {
+            XCTAssertThrowsError(try provider.apiKey()) { error in
+                guard case ApiKeyError.keyMissing = error else {
+                    return XCTFail("expected keyMissing, got \(error)")
+                }
+            }
+        }
+        XCTAssertEqual(keychain.calls, 1, "not-found must be remembered; the Keychain is queried once per interval")
+    }
+
+    func testKeyConfiguredAfterNotFoundIsPickedUpOnceTheIntervalElapses() throws {
+        let keychain = FakeApiKeyProvider(key: nil)
+        let provider = ChainedApiKeyProvider(
+            environment: [:],
+            fileURL: directory.appendingPathComponent("missing"),
+            keychain: keychain,
+            fileAttributes: { try realAttributesForTest($0) },
+            notFoundRetryInterval: 0.05)
+        XCTAssertThrowsError(try provider.apiKey())
+        XCTAssertEqual(keychain.calls, 1)
+        // A key appears after startup; once the retry window passes, the
+        // next call re-queries and succeeds without a restart.
+        keychain.key = "latekey"
+        Thread.sleep(forTimeInterval: 0.1)
+        XCTAssertEqual(try provider.apiKey(), "latekey")
+        XCTAssertEqual(keychain.calls, 2)
+        // The success is cached like any other key.
+        XCTAssertEqual(try provider.apiKey(), "latekey")
+        XCTAssertEqual(keychain.calls, 2)
+    }
+
+    func testKeychainUnavailableIsNotCachedAsNotFound() throws {
+        // Only keyMissing is remembered; transient Keychain failures are
+        // retried on every call so recovery is immediate.
+        let keychain = FakeApiKeyProvider(error: ApiKeyError.keychainUnavailable(status: -25293))
+        let provider = ChainedApiKeyProvider(
+            environment: [:],
+            fileURL: directory.appendingPathComponent("missing"),
+            keychain: keychain,
+            fileAttributes: { try realAttributesForTest($0) },
+            notFoundRetryInterval: 30)
+        for _ in 0..<3 {
+            XCTAssertThrowsError(try provider.apiKey())
+        }
+        XCTAssertEqual(keychain.calls, 3, "keychainUnavailable must not be rate-limited")
+    }
 }

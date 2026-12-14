@@ -96,6 +96,13 @@ public struct KeychainApiKeyProvider: ApiKeyProviding {
 /// managed machines. The first successful key is cached, so the Keychain is
 /// touched at most once per process and never when the environment or file
 /// supplied the key.
+///
+/// A not-found outcome (no key in any source) is also remembered, but only
+/// briefly: retries are rate-limited to one lookup per
+/// `notFoundRetryInterval` (60 seconds by default). An unconfigured machine
+/// therefore polls the Keychain at most once a minute instead of on every
+/// request, and a key configured after startup is picked up on the next
+/// call once the interval has elapsed — no restart required.
 public struct ChainedApiKeyProvider: ApiKeyProviding {
     /// Environment variable holding the key.
     public static let environmentVariable = "HEED_API_KEY"
@@ -104,27 +111,38 @@ public struct ChainedApiKeyProvider: ApiKeyProviding {
     public static let keyFileURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/heed/api-key", isDirectory: false)
 
+    /// Default wait between Keychain retries after a not-found outcome.
+    public static let defaultNotFoundRetryInterval: TimeInterval = 60
+
     private let environment: [String: String]
     private let fileURL: URL
     private let keychain: any ApiKeyProviding
     private let fileAttributes: @Sendable (URL) throws -> [FileAttributeKey: Any]
     private let fileContents: @Sendable (URL) throws -> Data
     private let log: @Sendable (String) -> Void
+    private let notFoundRetryInterval: TimeInterval
     private let cache = KeyCache()
 
     private final class KeyCache: @unchecked Sendable {
         let lock = NSLock()
         var value: String?
+        /// The most recent not-found error, or nil when the last lookup
+        /// succeeded or no lookup has happened yet.
+        var lastNotFound: (any Error)?
+        /// When the last not-found outcome was recorded.
+        var lastNotFoundAt: Date?
     }
 
     /// Creates a provider. Every seam is injectable for tests; the defaults
-    /// are the production sources.
+    /// are the production sources. `notFoundRetryInterval` bounds how often
+    /// the Keychain is re-queried after a not-found outcome.
     public init(environment: [String: String] = ProcessInfo.processInfo.environment,
                 fileURL: URL = ChainedApiKeyProvider.keyFileURL,
                 keychain: any ApiKeyProviding = KeychainApiKeyProvider(),
                 fileAttributes: (@Sendable (URL) throws -> [FileAttributeKey: Any])? = nil,
                 fileContents: (@Sendable (URL) throws -> Data)? = nil,
-                log: (@Sendable (String) -> Void)? = nil) {
+                log: (@Sendable (String) -> Void)? = nil,
+                notFoundRetryInterval: TimeInterval = ChainedApiKeyProvider.defaultNotFoundRetryInterval) {
         self.environment = environment
         self.fileURL = fileURL
         self.keychain = keychain
@@ -133,15 +151,35 @@ public struct ChainedApiKeyProvider: ApiKeyProviding {
         }
         self.fileContents = fileContents ?? { try Data(contentsOf: $0) }
         self.log = log ?? { _ in }
+        self.notFoundRetryInterval = notFoundRetryInterval
     }
 
     public func apiKey() throws -> String {
         cache.lock.lock()
         defer { cache.lock.unlock() }
         if let cached = cache.value { return cached }
-        let key = try resolve()
-        cache.value = key
-        return key
+        if let lastNotFound = cache.lastNotFound,
+           let lastNotFoundAt = cache.lastNotFoundAt,
+           Date().timeIntervalSince(lastNotFoundAt) < notFoundRetryInterval {
+            // Still inside the retry window: re-throw the remembered
+            // not-found without touching the Keychain again.
+            throw lastNotFound
+        }
+        do {
+            let key = try resolve()
+            cache.value = key
+            cache.lastNotFound = nil
+            cache.lastNotFoundAt = nil
+            return key
+        } catch let error as ApiKeyError {
+            if case .keyMissing = error {
+                // Remember the not-found outcome so repeated calls do not
+                // re-query the Keychain until the retry interval elapses.
+                cache.lastNotFound = error
+                cache.lastNotFoundAt = Date()
+            }
+            throw error
+        }
     }
 
     private func resolve() throws -> String {
