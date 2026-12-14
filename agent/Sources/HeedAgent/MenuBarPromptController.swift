@@ -5,7 +5,7 @@ import SwiftUI
 /// The fallback prompt UI: a menu-bar badge that lights up while a prompt is
 /// pending, and a popover that holds the prompt until it is answered (Focus
 /// modes can silently swallow notifications). It also carries the persistent
-/// sync warning (FR-13) while the Studio cannot be synced with. Thin AppKit
+/// sync warning (FR-13) while the service cannot be synced with. Thin AppKit
 /// glue — every decision lives in `PromptCenter` and `SyncStatus`.
 @MainActor
 public final class MenuBarPromptController {
@@ -142,10 +142,10 @@ struct PromptPopoverView: View {
         switch error {
         case .emptyNotes: "Type a quick note first."
         case .unsupportedMeetingDuration: "That meeting length is not supported."
-        case .unauthorized: "The Studio rejected the API key."
-        case .rejectedByService: "The Studio rejected that answer."
+        case .unauthorized: "The Heed service rejected the API key."
+        case .rejectedByService: "The Heed service rejected that answer."
         case .apiKeyUnavailable: "The API key could not be read."
-        case .unreachable: "The Studio is unreachable; try again."
+        case .unreachable: "The Heed service is unreachable; try again."
         }
     }
 }

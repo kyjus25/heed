@@ -1,16 +1,16 @@
 import Combine
 import Foundation
 
-/// Whether the agent can currently sync with the Studio.
+/// Whether the agent can currently sync with the service.
 public enum SyncState: Sendable, Equatable {
     /// The last sync attempt succeeded (or none has failed yet).
     case online
 
-    /// The Studio could not be reached or failed transiently; queued data
+    /// The service could not be reached or failed transiently; queued data
     /// is retained and retried.
     case unreachable(reason: String)
 
-    /// The Studio rejected the API key (401); synchronization has stopped.
+    /// The service rejected the API key (401); synchronization has stopped.
     case unauthorized
 
     /// The API key could not be read from the Keychain.
@@ -37,9 +37,9 @@ public struct SyncStatus: Sendable, Equatable {
         case .online:
             return nil
         case .unreachable:
-            return "Studio unreachable — \(queued) locally."
+            return "Service unreachable — \(queued) locally."
         case .unauthorized:
-            return "Studio rejected the API key — sync stopped, \(queued) locally."
+            return "Service rejected the API key — sync stopped, \(queued) locally."
         case .apiKeyUnavailable:
             return "API key not found in Keychain — sync paused, \(queued) locally."
         }

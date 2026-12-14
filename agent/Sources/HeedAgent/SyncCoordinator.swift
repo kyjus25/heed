@@ -1,9 +1,9 @@
 import Foundation
 import os
 
-/// Told by the state poller whether the Studio answered.
+/// Told by the state poller whether the service answered.
 public protocol SyncReporting: Sendable {
-    /// `GET /state` succeeded: the Studio is reachable again. Applies the
+    /// `GET /state` succeeded: the service is reachable again. Applies the
     /// configured retention, flushes the offline queue, and returns true when
     /// anything was delivered (the caller should then refresh `/state`).
     func stateReachable(config: AgentConfig) async -> Bool
@@ -13,7 +13,7 @@ public protocol SyncReporting: Sendable {
     func stateFailed(_ error: any Error) async
 }
 
-/// Sends events, entries, and replies to the Studio while it is reachable
+/// Sends events, entries, and replies to the service while it is reachable
 /// and queues them locally when it is not (FR-12), then flushes the queue on
 /// reconnect in the contract's order: events, entries, replies, each in
 /// original order (FR-13 retention applies). It also owns the sync state the
@@ -93,7 +93,7 @@ public actor SyncCoordinator: EventSending, PromptAnswering, SyncReporting, Offl
 
     /// Sends an answer live when online with nothing queued ahead of it;
     /// otherwise (or on a transient/401/key failure) queues it, which counts
-    /// as answered. Throws `EventDeliveryError.permanent` when the Studio
+    /// as answered. Throws `EventDeliveryError.permanent` when the service
     /// rejects the payload (the prompt stays pending), or `OfflineQueueError`
     /// when the answer could be neither sent nor saved.
     public func send(_ answer: PromptAnswer, for prompt: PendingPrompt, at date: Date) async throws {
@@ -154,7 +154,7 @@ public actor SyncCoordinator: EventSending, PromptAnswering, SyncReporting, Offl
             logger.warning("API key unavailable; sync paused")
         case EventDeliveryError.transient(let reason):
             state = .unreachable(reason: reason)
-            logger.error("studio unreachable: \(reason, privacy: .public)")
+            logger.error("service unreachable: \(reason, privacy: .public)")
         default:
             state = .unreachable(reason: error.localizedDescription)
             logger.error("sync failed: \(error.localizedDescription, privacy: .public)")

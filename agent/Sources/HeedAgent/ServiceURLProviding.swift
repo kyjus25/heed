@@ -12,7 +12,7 @@ public enum ServiceURLError: Error, Equatable {
 /// the `HEED_SERVICE_URL` environment variable, then the file
 /// `~/.config/heed/service-url`, then the built-in default from
 /// `HeedDefaults.serviceBaseURLString`. This lets a release binary copied to
-/// another machine (e.g. the iMac) point at a different Studio without a
+/// another machine (e.g. the iMac) point at a different service without a
 /// rebuild, while existing deployments keep working unchanged.
 ///
 /// An explicitly configured but invalid value fails closed at startup rather

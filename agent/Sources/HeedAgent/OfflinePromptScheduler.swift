@@ -10,23 +10,23 @@ public protocol ConfigProviding: Sendable {
 
 extension StatePoller: ConfigProviding {}
 
-/// Whether the Studio is currently unreachable or failing.
+/// Whether the service is currently unreachable or failing.
 public protocol OfflineStateReading: Sendable {
     /// True while synchronization is not succeeding.
     func isOffline() async -> Bool
 }
 
-/// The local prompt timer used while the Studio is unreachable (FR-12).
+/// The local prompt timer used while the service is unreachable (FR-12).
 /// It counts *active* time — presence active, input recent, inside the
 /// cached working hours — since the last check-in, and when the cached
 /// cadence (45 minutes by default) is reached it prompts with the canned
-/// text. Active time accrues whether or not the Studio is up so the timer
+/// text. Active time accrues whether or not the service is up so the timer
 /// is already warm when connectivity drops; it only prompts while offline,
 /// because online the service decides.
 public actor OfflinePromptScheduler {
     /// What one tick decided.
     public enum Outcome: Sendable, Equatable {
-        /// The Studio is reachable; the service owns prompting.
+        /// The service is reachable; the service owns prompting.
         case online
         /// Offline, but idle/locked or outside working hours: no time accrues.
         case inactive

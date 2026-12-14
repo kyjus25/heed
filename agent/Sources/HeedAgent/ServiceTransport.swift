@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Shared request plumbing for the agent's JSON calls: API-key header,
 /// explicit timeout, and the contract's status classification (401 stops
@@ -8,6 +9,8 @@ struct ServiceTransport: Sendable {
     let apiKeyProvider: any ApiKeyProviding
     let session: URLSession
 
+    private static let logger = Logger(subsystem: "org.dempsay.heed.agent", category: "transport")
+
     /// Performs one request and returns the `200` body. Throws
     /// `EventDeliveryError` for any other outcome, or `ApiKeyError` when the
     /// key cannot be read.
@@ -15,7 +18,8 @@ struct ServiceTransport: Sendable {
                  path: String,
                  headers: [String: String] = [:],
                  body: Data? = nil) async throws -> Data {
-        var request = URLRequest(url: baseURL.appendingPathComponent(path))
+        let url = baseURL.appendingPathComponent(path)
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue(try apiKeyProvider.apiKey(), forHTTPHeaderField: "X-Heed-Api-Key")
         for (name, value) in headers {
@@ -27,16 +31,20 @@ struct ServiceTransport: Sendable {
         }
         request.timeoutInterval = 10
 
+        Self.logger.info("\(method, privacy: .public) \(url.absoluteString, privacy: .public)")
+
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
         } catch {
+            Self.logger.error("transport failure for \(url.absoluteString, privacy: .public): \(error.localizedDescription, privacy: .public)")
             throw EventDeliveryError.transient(reason: "transport failure: \(error.localizedDescription)")
         }
         guard let http = response as? HTTPURLResponse else {
             throw EventDeliveryError.transient(reason: "response was not HTTP")
         }
+        Self.logger.info("\(method, privacy: .public) \(url.absoluteString, privacy: .public) -> HTTP \(http.statusCode, privacy: .public)")
         switch http.statusCode {
         case 200:
             return data

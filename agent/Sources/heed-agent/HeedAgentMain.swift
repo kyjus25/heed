@@ -51,7 +51,7 @@ struct HeedAgentMain {
         }
 
         // Events, entries, and replies go through the sync coordinator: sent
-        // live while the Studio answers, queued on disk when it does not.
+        // live while the service answers, queued on disk when it does not.
         let syncStatus = SyncStatusModel()
         let answerer = HttpPromptAnswerer(baseURL: baseURL, apiKeyProvider: apiKeyProvider)
         let coordinator = SyncCoordinator(
@@ -79,7 +79,7 @@ struct HeedAgentMain {
             idle: idleProvider,
             sink: center,
             sync: coordinator)
-        // While the Studio is unreachable the local 45-minute timer prompts.
+        // While the service is unreachable the local 45-minute timer prompts.
         let offlineScheduler = OfflinePromptScheduler(
             presence: monitor,
             idle: idleProvider,
