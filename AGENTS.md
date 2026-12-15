@@ -27,3 +27,18 @@ Heed follows the issue-based rules no-carrier adopted on 2026-12-11:
 The reference instructions at `~/opencode-work/no-carrier/AGENTS.md` follow
 these rules on no-carrier `master`; this file states them here so agents do
 not depend on which branch that checkout is on.
+
+## Coding-model provenance
+
+Every new implementation commit records the coding-model provenance in Git
+trailers, whether the code was produced through a builder tool (such as
+OpenCode) or directly by an agent:
+
+- `AI-Model: <provider>/<exact-model-id>` is required — the exact model
+  selected in the tool, or the exact runtime model identifier when an agent
+  works directly (e.g. `AI-Model: nanobot/<exact-model-id>`).
+- `AI-Model-Version: <version>` is optional when a distinct version is
+  available.
+- Document the convention and the recorded model in the PR description.
+- Do not rewrite existing commits to add provenance; apply this rule only to
+  new commits.
