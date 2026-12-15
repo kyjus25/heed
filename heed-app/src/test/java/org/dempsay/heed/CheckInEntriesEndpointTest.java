@@ -1,6 +1,7 @@
 package org.dempsay.heed;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -17,6 +18,9 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -47,6 +51,7 @@ import org.dempsay.utils.exceptional.api.ExceptionalResponse;
  */
 public class CheckInEntriesEndpointTest {
 
+    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final ZoneId ZONE = ZoneId.of("America/Chicago");
 
     /** Timeout keeping the stubbed Ollama calls from ever stalling a test. */
@@ -636,6 +641,145 @@ public class CheckInEntriesEndpointTest {
         assertEquals(false, all.response().get(0).parsed());
     }
 
+    /**
+     * {@code GET /entries?day=} returns persisted entries for that day
+     * newest-first with ISO-8601 timestamps, numeric split minutes,
+     * window bounds, zone, parsed flag, and nullable correctsId,
+     * excluding entries from other days (issue #22).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void getDayReturnsPersistedEntriesWithSplitsAndExcludesOtherDays() throws Exception {
+        assertTrue(store.append(new CheckInEntry(
+                "entry-1",
+                Instant.parse("2026-12-07T14:45:00Z"),
+                ZONE,
+                "split across focus and reviews",
+                Instant.parse("2026-12-07T14:00:00Z"),
+                Instant.parse("2026-12-07T14:45:00Z"),
+                List.of(
+                        new SubTaskSplit("st-1", Duration.ofMinutes(30)),
+                        new SubTaskSplit("st-2", Duration.ofMinutes(15))),
+                null,
+                true)).wasNoError());
+        assertTrue(store.append(new CheckInEntry(
+                "entry-2",
+                Instant.parse("2026-12-07T15:30:00Z"),
+                ZONE,
+                "correction note",
+                Instant.parse("2026-12-07T14:00:00Z"),
+                Instant.parse("2026-12-07T14:45:00Z"),
+                List.of(),
+                "entry-1",
+                false)).wasNoError());
+        assertTrue(store.append(new CheckInEntry(
+                "entry-other-day",
+                Instant.parse("2026-12-08T14:00:00Z"),
+                ZONE,
+                "next day work",
+                Instant.parse("2026-12-08T13:15:00Z"),
+                Instant.parse("2026-12-08T14:00:00Z"),
+                List.of(),
+                null,
+                true)).wasNoError());
+
+        final HttpResponse<String> response = getDay("2026-12-07", "test-api-key");
+        assertEquals(200, response.statusCode());
+        assertEquals("application/json",
+                response.headers().firstValue("Content-Type").orElse(""));
+
+        final JsonNode body = MAPPER.readTree(response.body());
+        assertTrue(body.isArray());
+        assertEquals(2, body.size());
+
+        // Newest first.
+        final JsonNode newer = body.get(0);
+        assertEquals("entry-2", newer.get("id").asText());
+        assertEquals("2026-12-07T15:30:00Z", newer.get("timestamp").asText());
+        assertEquals("correction note", newer.get("notes").asText());
+        assertEquals("2026-12-07T14:00:00Z", newer.get("windowStart").asText());
+        assertEquals("2026-12-07T14:45:00Z", newer.get("windowEnd").asText());
+        assertEquals("America/Chicago", newer.get("zone").asText());
+        assertEquals(0, newer.get("splits").size());
+        assertEquals("entry-1", newer.get("correctsId").asText());
+        assertFalse(newer.get("parsed").asBoolean());
+
+        final JsonNode older = body.get(1);
+        assertEquals("entry-1", older.get("id").asText());
+        assertEquals("2026-12-07T14:45:00Z", older.get("timestamp").asText());
+        assertEquals("split across focus and reviews", older.get("notes").asText());
+        assertEquals("2026-12-07T14:00:00Z", older.get("windowStart").asText());
+        assertEquals("2026-12-07T14:45:00Z", older.get("windowEnd").asText());
+        assertEquals("America/Chicago", older.get("zone").asText());
+        assertEquals(2, older.get("splits").size());
+        assertEquals("st-1", older.get("splits").get(0).get("subTaskId").asText());
+        assertEquals(30L, older.get("splits").get(0).get("minutes").asLong());
+        assertEquals("st-2", older.get("splits").get(1).get("subTaskId").asText());
+        assertEquals(15L, older.get("splits").get(1).get("minutes").asLong());
+        assertFalse(older.has("correctsId"));
+        assertTrue(older.get("parsed").asBoolean());
+    }
+
+    /**
+     * {@code GET /entries?day=today} resolves the day against the
+     * configured clock and display zone (issue #22).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void getDayTodayResolvesAgainstClock() throws Exception {
+        assertTrue(store.append(new CheckInEntry(
+                "entry-today",
+                Instant.parse("2027-01-01T12:00:00Z"),
+                ZONE,
+                "new year work",
+                Instant.parse("2027-01-01T11:15:00Z"),
+                Instant.parse("2027-01-01T12:00:00Z"),
+                List.of(new SubTaskSplit("SP-1", Duration.ofMinutes(45))),
+                null,
+                true)).wasNoError());
+        assertTrue(store.append(new CheckInEntry(
+                "entry-yesterday",
+                Instant.parse("2026-12-31T23:00:00Z"),
+                ZONE,
+                "previous day",
+                Instant.parse("2026-12-31T22:15:00Z"),
+                Instant.parse("2026-12-31T23:00:00Z"),
+                List.of(),
+                null,
+                true)).wasNoError());
+
+        final HttpResponse<String> response = getDay("today", "test-api-key");
+        assertEquals(200, response.statusCode());
+        final JsonNode body = MAPPER.readTree(response.body());
+        assertEquals(1, body.size());
+        assertEquals("entry-today", body.get(0).get("id").asText());
+    }
+
+    /**
+     * Malformed {@code day} query values are rejected with 400 (issue #22).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void getDayRejectsMalformedDayWith400() throws Exception {
+        assertEquals(400, getDay("not-a-date", "test-api-key").statusCode());
+        assertEquals(400, getDay("", "test-api-key").statusCode());
+    }
+
+    /**
+     * {@code GET /entries?day=} requires a valid API key before the
+     * handler runs (issue #22).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void getDayRequiresApiKey() throws Exception {
+        assertEquals(401, getDay("2026-12-07", null).statusCode());
+        assertEquals(401, getDay("2026-12-07", "wrong-key").statusCode());
+    }
+
     private static PresenceEvent event(final String id, final PresenceEventType type,
             final Instant timestamp) {
         return new PresenceEvent(id, type, timestamp, ZONE);
@@ -698,6 +842,18 @@ public class CheckInEntriesEndpointTest {
         final HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(
                 "http://" + adapter.address().getHostString()
                         + ":" + adapter.address().getPort() + "/entries"))
+                .GET();
+        if (Objects.nonNull(apiKey)) {
+            builder.header(ApiKeys.HEADER, apiKey);
+        }
+        return HttpClient.newHttpClient()
+                .send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> getDay(final String day, final String apiKey) throws Exception {
+        final HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(
+                "http://" + adapter.address().getHostString()
+                        + ":" + adapter.address().getPort() + "/entries?day=" + day))
                 .GET();
         if (Objects.nonNull(apiKey)) {
             builder.header(ApiKeys.HEADER, apiKey);

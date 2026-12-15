@@ -19,9 +19,11 @@ import org.dempsay.heed.core.service.Scheduler;
 import org.dempsay.heed.core.service.WeeklyRollup;
 import org.dempsay.heed.store.HeedStoreFactory;
 import org.dempsay.heed.store.HeedStoreGraph;
+import org.dempsay.utils.exceptional.api.ExceptionalResponse;
 
 /** Production entry point for the container and foreground service. */
 public final class HeedLauncher {
+    private static final System.Logger LOGGER = System.getLogger(HeedLauncher.class.getName());
     private static final CountDownLatch STOP = new CountDownLatch(1);
 
     private HeedLauncher() {
@@ -52,9 +54,19 @@ public final class HeedLauncher {
                 catalog, replies, new StateEndpoint.Runtime(
                         new Scheduler(config.workingHours(), config.inputLull()), clock, ollama));
         adapter.createUnauthenticatedContext("/health", new HealthEndpoint());
+        final ExceptionalResponse<TimelineEndpoint> timeline =
+                TimelineEndpoint.create(config.workingHours().zone());
+        if (timeline.wasError()) {
+            LOGGER.log(System.Logger.Level.ERROR,
+                    "Timeline resource could not be loaded; /timeline will not be served");
+        } else {
+            // Unauthenticated because the static timeline shell contains no
+            // data; all data fetches require the X-Heed-Api-Key header.
+            adapter.createUnauthenticatedContext("/timeline", timeline.response());
+        }
         adapter.createContext("/state", state);
         adapter.createContext("/events", new PresenceEventsEndpoint(events, clock,
-                config.maxClockSkew(), summarizer));
+                config.maxClockSkew(), summarizer, config.workingHours().zone()));
         adapter.createContext("/entries", new CheckInEntriesEndpoint(entries, events,
                 clock, config.maxClockSkew(), ollama, config.workingHours().zone()));
         adapter.createContext("/replies", new PromptRepliesEndpoint(replies, clock,

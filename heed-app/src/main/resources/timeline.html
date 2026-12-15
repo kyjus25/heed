@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="heed-display-zone" content="__HEED_DISPLAY_ZONE__">
+  <title>Heed Timeline</title>
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --surface: #ffffff;
+      --surface-subtle: #faf9f6;
+      --border: #e4e1d8;
+      --border-strong: #cfc9bc;
+      --ink: #1e1d1a;
+      --ink-muted: #646158;
+      --ink-faint: #8c887d;
+      --accent: #1d5d73;
+      --accent-soft: #e6f1f5;
+      --accent-border: #b6d4df;
+      --band: #2b7a94;
+      --band-track: #eceae3;
+      --active: #2e7d52;
+      --idle: #b87a1c;
+      --locked: #6d7278;
+      --woke: #3469a6;
+      --warn-bg: #fdf3df;
+      --warn-ink: #8a5609;
+      --warn-border: #edd39c;
+      --corr-bg: #f2ecf9;
+      --corr-ink: #5a3780;
+      --corr-border: #d7c7eb;
+      --err-bg: #fdeeee;
+      --err-ink: #9c2b2b;
+      --err-border: #efbcbc;
+      --radius: 8px;
+      --shadow: 0 1px 2px rgba(20, 18, 14, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shell {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .brand .subtitle {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font: inherit;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 6px 11px;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: var(--ink-faint);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    .week-row:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 500;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #174c5e;
+      border-color: #174c5e;
+    }
+
+    button.quiet {
+      background: transparent;
+      border-color: transparent;
+      color: var(--ink-muted);
+    }
+
+    button.quiet:hover:not(:disabled) {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--ink);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--band-track);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+
+    .segmented button {
+      border: 0;
+      background: transparent;
+      padding: 4px 12px;
+      border-radius: 5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow);
+    }
+
+    .nav-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .period-label {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 0 8px;
+      min-width: 190px;
+      text-align: center;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .card-meta {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Key gate */
+    .key-card {
+      max-width: 440px;
+      margin: 48px auto;
+      padding: 24px;
+    }
+
+    .key-card h2 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .key-card p {
+      margin: 0 0 16px;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    .key-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .key-form input {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    /* Banners & loading */
+    .banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--err-border);
+      background: var(--err-bg);
+      color: var(--err-ink);
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+
+    .banner.inline {
+      margin-top: 12px;
+      margin-bottom: 0;
+    }
+
+    .loading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 24px 16px;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .empty {
+      color: var(--ink-muted);
+      font-size: 13px;
+      padding: 8px 0;
+      margin: 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Presence bands */
+    .day-track-wrap {
+      margin-bottom: 12px;
+    }
+
+    .day-track {
+      position: relative;
+      height: 22px;
+      background: var(--band-track);
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .day-track-band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: var(--band);
+      opacity: 0.85;
+      min-width: 3px;
+    }
+
+    .day-track-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-faint);
+      margin-top: 4px;
+    }
+
+    .band-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .band-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 11px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-left: 3px solid var(--band);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .band-range {
+      font-weight: 550;
+      color: var(--ink);
+    }
+
+    .band-duration {
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 550;
+    }
+
+    /* Chronological timeline */
+    .timeline-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .checkin-item {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      gap: 12px;
+      padding: 11px 13px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+    }
+
+    .checkin-time {
+      font-weight: 600;
+      color: var(--ink);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .checkin-body {
+      min-width: 0;
+    }
+
+    .checkin-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .checkin-notes {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--ink);
+    }
+
+    .checkin-notes.empty-notes {
+      color: var(--ink-faint);
+      font-style: italic;
+    }
+
+    .checkin-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .badge-correction {
+      background: var(--corr-bg);
+      color: var(--corr-ink);
+      border: 1px solid var(--corr-border);
+    }
+
+    .badge-unparsed {
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      border: 1px solid var(--warn-border);
+    }
+
+    .window-caption {
+      font-size: 11px;
+      color: var(--ink-faint);
+      margin-left: auto;
+    }
+
+    .event-item {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      gap: 12px;
+      align-items: center;
+      padding: 4px 13px;
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .event-time {
+      color: var(--ink-faint);
+      white-space: nowrap;
+    }
+
+    .event-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink-faint);
+      flex: none;
+    }
+
+    .dot-active { background: var(--active); }
+    .dot-idle { background: var(--idle); }
+    .dot-locked { background: var(--locked); }
+    .dot-woke { background: var(--woke); }
+
+    /* Week view */
+    .week-table {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .week-row {
+      display: grid;
+      grid-template-columns: 145px 96px 100px 1fr 90px;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .week-row:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+
+    .week-row.is-today {
+      border-left: 3px solid var(--accent);
+    }
+
+    .week-day {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+    }
+
+    .today-pill {
+      font-size: 10px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .week-cell {
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .week-cell.muted {
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .week-cell.right {
+      text-align: right;
+    }
+
+    /* Rollup card */
+    .rollup-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rollup-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 12px;
+      align-items: baseline;
+    }
+
+    .rollup-name {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .rollup-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .rollup-title {
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .rollup-minutes {
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .rollup-bar-track {
+      grid-column: 1 / -1;
+      height: 5px;
+      background: var(--band-track);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .rollup-bar-fill {
+      height: 100%;
+      background: var(--band);
+      border-radius: 3px;
+    }
+
+    .rollup-bar-fill.unplanned {
+      background: var(--idle);
+    }
+
+    .rollup-divider {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 4px 0;
+    }
+
+    .rollup-note {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    .tz-footer {
+      margin-top: 20px;
+      text-align: right;
+      font-size: 11px;
+      color: var(--ink-faint);
+    }
+
+    @media (max-width: 680px) {
+      .controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .nav-group {
+        justify-content: space-between;
+      }
+
+      .period-label {
+        min-width: 0;
+        flex: 1;
+        font-size: 14px;
+      }
+
+      .checkin-item,
+      .event-item {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+
+      .window-caption {
+        margin-left: 0;
+      }
+
+      .week-row {
+        grid-template-columns: 1fr auto;
+        gap: 4px 10px;
+      }
+
+      .week-cell.right {
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Heed Timeline</h1>
+        <span class="subtitle">Read-only day &amp; week view</span>
+      </div>
+      <div id="topbar-actions" class="topbar-actions hidden">
+        <button id="refresh-btn" type="button">Refresh</button>
+        <button id="forget-key-btn" type="button" class="quiet">Forget key</button>
+      </div>
+    </header>
+
+    <section id="key-gate" class="card key-card hidden" aria-label="API key authentication">
+      <h2>Enter Heed API Key</h2>
+      <p>Your key is kept in this browser tab's sessionStorage only and sent via the X-Heed-Api-Key header.</p>
+      <form id="api-key-form" class="key-form" autocomplete="off">
+        <input id="api-key-input" type="password" placeholder="API key" aria-label="Heed API key" required>
+        <button type="submit" class="primary">Unlock</button>
+      </form>
+      <div id="key-error" class="banner inline hidden" role="alert"></div>
+    </section>
+
+    <main id="app-main" class="hidden">
+      <div class="controls">
+        <div class="segmented" role="tablist" aria-label="Timeline granularity">
+          <button id="view-day-btn" type="button" role="tab" aria-selected="true">Day</button>
+          <button id="view-week-btn" type="button" role="tab" aria-selected="false">Week</button>
+        </div>
+
+        <div class="nav-group">
+          <button id="prev-btn" type="button" aria-label="Previous period">&lsaquo; Prev</button>
+          <button id="today-btn" type="button">Today</button>
+          <button id="next-btn" type="button" aria-label="Next period">Next &rsaquo;</button>
+          <span id="period-label" class="period-label tabular"></span>
+        </div>
+      </div>
+
+      <div id="error-banner" class="banner hidden" role="alert">
+        <span id="error-message"></span>
+        <button id="retry-btn" type="button">Retry</button>
+      </div>
+
+      <div id="loading-indicator" class="loading hidden" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Loading timeline&hellip;</span>
+      </div>
+
+      <div id="content"></div>
+      <div id="tz-footer" class="tz-footer"></div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'heedApiKey';
+      var API_KEY_HEADER = 'X-Heed-Api-Key';
+
+      function resolveDisplayZone() {
+        var meta = document.querySelector('meta[name="heed-display-zone"]');
+        var injected = meta ? String(meta.getAttribute('content') || '').trim() : '';
+        if (injected === 'Z') {
+          injected = 'UTC';
+        }
+        // Detect unreplaced placeholder without repeating the literal token
+        // (which TimelineEndpoint replaces across the served document).
+        if (injected && !/^__[A-Z0-9_]+__$/.test(injected)) {
+          try {
+            new Intl.DateTimeFormat(undefined, { timeZone: injected });
+            return { zone: injected, fallback: false };
+          } catch (e) {
+            // Fall through to dev fallback below if an invalid zone was supplied.
+          }
+        }
+        // Dev fallback only when timeline.html is opened raw without server injection.
+        var browserZone = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'UTC';
+        return { zone: browserZone, fallback: true };
+      }
+
+      var displayZoneInfo = resolveDisplayZone();
+      var displayZone = displayZoneInfo.zone;
+
+      var timeFmt = new Intl.DateTimeFormat(undefined, {
+        timeZone: displayZone,
+        hour: 'numeric',
+        minute: '2-digit'
+      });
+      var todayDateFmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: displayZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      });
+      var zonedPartsFmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: displayZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23'
+      });
+      // Calendar-date formatters receive UTC-noon Dates constructed from
+      // service-zone yyyy-MM-dd strings, so formatting in UTC preserves the
+      // exact service-zone calendar date regardless of browser or extreme offsets.
+      var dayHeaderFmt = new Intl.DateTimeFormat(undefined, {
+        timeZone: 'UTC',
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+      var shortDateFmt = new Intl.DateTimeFormat(undefined, {
+        timeZone: 'UTC',
+        month: 'short',
+        day: 'numeric'
+      });
+      var shortDateYearFmt = new Intl.DateTimeFormat(undefined, {
+        timeZone: 'UTC',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+      var weekdayFmt = new Intl.DateTimeFormat(undefined, {
+        timeZone: 'UTC',
+        weekday: 'short'
+      });
+
+      var state = {
+        view: 'day',
+        anchor: todayIso(),
+        requestSeq: 0
+      };
+
+      var els = {
+        topbarActions: document.getElementById('topbar-actions'),
+        refreshBtn: document.getElementById('refresh-btn'),
+        forgetKeyBtn: document.getElementById('forget-key-btn'),
+        keyGate: document.getElementById('key-gate'),
+        keyForm: document.getElementById('api-key-form'),
+        keyInput: document.getElementById('api-key-input'),
+        keyError: document.getElementById('key-error'),
+        appMain: document.getElementById('app-main'),
+        viewDayBtn: document.getElementById('view-day-btn'),
+        viewWeekBtn: document.getElementById('view-week-btn'),
+        prevBtn: document.getElementById('prev-btn'),
+        todayBtn: document.getElementById('today-btn'),
+        nextBtn: document.getElementById('next-btn'),
+        periodLabel: document.getElementById('period-label'),
+        errorBanner: document.getElementById('error-banner'),
+        errorMessage: document.getElementById('error-message'),
+        retryBtn: document.getElementById('retry-btn'),
+        loading: document.getElementById('loading-indicator'),
+        content: document.getElementById('content'),
+        tzFooter: document.getElementById('tz-footer')
+      };
+
+      function el(tag, props) {
+        var node = document.createElement(tag);
+        if (props) {
+          Object.keys(props).forEach(function (k) {
+            if (k === 'className') {
+              node.className = props[k];
+            } else if (k === 'text') {
+              node.textContent = props[k];
+            } else if (k === 'style') {
+              Object.keys(props.style).forEach(function (sk) {
+                node.style[sk] = props.style[sk];
+              });
+            } else if (k.indexOf('on') === 0 && typeof props[k] === 'function') {
+              node.addEventListener(k.slice(2).toLowerCase(), props[k]);
+            } else {
+              node.setAttribute(k, props[k]);
+            }
+          });
+        }
+        for (var i = 2; i < arguments.length; i++) {
+          var child = arguments[i];
+          if (child === null || child === undefined || child === false) {
+            continue;
+          }
+          if (typeof child === 'string' || typeof child === 'number') {
+            node.appendChild(document.createTextNode(String(child)));
+          } else {
+            node.appendChild(child);
+          }
+        }
+        return node;
+      }
+
+      function pad2(n) {
+        return n < 10 ? '0' + n : String(n);
+      }
+
+      function formatUtcIsoDate(date) {
+        return date.getUTCFullYear() + '-' + pad2(date.getUTCMonth() + 1) + '-' + pad2(date.getUTCDate());
+      }
+
+      function todayIso() {
+        var parts = todayDateFmt.formatToParts(new Date());
+        var y = '';
+        var m = '';
+        var d = '';
+        parts.forEach(function (p) {
+          if (p.type === 'year') y = p.value;
+          else if (p.type === 'month') m = p.value;
+          else if (p.type === 'day') d = p.value;
+        });
+        return y + '-' + m + '-' + d;
+      }
+
+      function parseIsoDate(iso) {
+        if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+          return null;
+        }
+        var parts = iso.split('-');
+        var y = Number(parts[0]);
+        var m = Number(parts[1]);
+        var d = Number(parts[2]);
+        // Construct at UTC noon for zone-independent calendar math on yyyy-MM-dd.
+        var dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+          return null;
+        }
+        return dt;
+      }
+
+      function addDays(iso, delta) {
+        var dt = parseIsoDate(iso);
+        dt.setUTCDate(dt.getUTCDate() + delta);
+        return formatUtcIsoDate(dt);
+      }
+
+      function mondayOf(iso) {
+        var dt = parseIsoDate(iso);
+        var dow = dt.getUTCDay(); // 0=Sun..6=Sat
+        var offset = dow === 0 ? -6 : 1 - dow;
+        dt.setUTCDate(dt.getUTCDate() + offset);
+        return formatUtcIsoDate(dt);
+      }
+
+      function weekDays(mondayIso) {
+        var days = [];
+        for (var i = 0; i < 7; i++) {
+          days.push(addDays(mondayIso, i));
+        }
+        return days;
+      }
+
+      function zoneOffsetMs(utcMs) {
+        var parts = zonedPartsFmt.formatToParts(new Date(utcMs));
+        var y = 0;
+        var m = 0;
+        var d = 0;
+        var h = 0;
+        var min = 0;
+        var s = 0;
+        parts.forEach(function (p) {
+          if (p.type === 'year') y = Number(p.value);
+          else if (p.type === 'month') m = Number(p.value);
+          else if (p.type === 'day') d = Number(p.value);
+          else if (p.type === 'hour') h = Number(p.value);
+          else if (p.type === 'minute') min = Number(p.value);
+          else if (p.type === 'second') s = Number(p.value);
+        });
+        if (h === 24) {
+          h = 0;
+        }
+        var asUtc = Date.UTC(y, m - 1, d, h, min, s);
+        var flooredUtc = Math.floor(utcMs / 1000) * 1000;
+        return asUtc - flooredUtc;
+      }
+
+      function zonedMidnightMs(dayIso) {
+        var parts = dayIso.split('-');
+        var targetUtc = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0);
+        var offset1 = zoneOffsetMs(targetUtc);
+        var guess1 = targetUtc - offset1;
+        var offset2 = zoneOffsetMs(guess1);
+        if (offset2 === offset1) {
+          return guess1;
+        }
+        var guess2 = targetUtc - offset2;
+        var offset3 = zoneOffsetMs(guess2);
+        if (offset3 === offset2) {
+          return guess2;
+        }
+        // Midnight spring-forward gap: first valid instant of the service-zone day.
+        return Math.max(guess1, guess2);
+      }
+
+      function formatTime(isoOrMs) {
+        var dt = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
+        if (Number.isNaN(dt.getTime())) {
+          return '';
+        }
+        return timeFmt.format(dt);
+      }
+
+      function formatMinutes(mins) {
+        var n = Math.max(0, Math.round(Number(mins) || 0));
+        if (n < 60) {
+          return n + 'm';
+        }
+        var h = Math.floor(n / 60);
+        var rem = n % 60;
+        return rem === 0 ? h + 'h' : h + 'h ' + rem + 'm';
+      }
+
+      function formatPresenceType(raw) {
+        var key = String(raw || '').toLowerCase();
+        if (key === 'active') return 'Active';
+        if (key === 'idle') return 'Idle';
+        if (key === 'locked') return 'Locked';
+        if (key === 'woke') return 'Woke';
+        return raw ? String(raw) : 'Event';
+      }
+
+      function presenceDotClass(raw) {
+        var key = String(raw || '').toLowerCase();
+        if (key === 'active' || key === 'idle' || key === 'locked' || key === 'woke') {
+          return 'dot dot-' + key;
+        }
+        return 'dot';
+      }
+
+      function initStateFromUrl() {
+        var params = new URLSearchParams(window.location.search);
+        var v = params.get('view');
+        if (v === 'day' || v === 'week') {
+          state.view = v;
+        }
+        var d = params.get('date');
+        if (d && parseIsoDate(d)) {
+          state.anchor = d;
+        }
+      }
+
+      function syncUrl() {
+        var url = new URL(window.location.href);
+        url.search = '';
+        url.searchParams.set('view', state.view);
+        url.searchParams.set('date', state.anchor);
+        window.history.replaceState(null, '', url.pathname + url.search);
+      }
+
+      function getApiKey() {
+        try {
+          return window.sessionStorage.getItem(STORAGE_KEY) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function setApiKey(key) {
+        window.sessionStorage.setItem(STORAGE_KEY, key);
+      }
+
+      function clearApiKey() {
+        try {
+          window.sessionStorage.removeItem(STORAGE_KEY);
+        } catch (e) {
+          // ignore storage errors
+        }
+      }
+
+      function showKeyGate(errorText) {
+        state.requestSeq += 1;
+        els.content.replaceChildren();
+        els.loading.classList.add('hidden');
+        els.errorBanner.classList.add('hidden');
+        els.appMain.classList.add('hidden');
+        els.topbarActions.classList.add('hidden');
+        els.keyGate.classList.remove('hidden');
+        if (errorText) {
+          els.keyError.textContent = errorText;
+          els.keyError.classList.remove('hidden');
+        } else {
+          els.keyError.textContent = '';
+          els.keyError.classList.add('hidden');
+        }
+        els.keyInput.value = '';
+        els.keyInput.focus();
+      }
+
+      function showApp() {
+        els.keyGate.classList.add('hidden');
+        els.keyError.classList.add('hidden');
+        els.topbarActions.classList.remove('hidden');
+        els.appMain.classList.remove('hidden');
+        els.tzFooter.textContent = displayZoneInfo.fallback
+          ? 'Times shown in ' + displayZone + ' (browser fallback)'
+          : 'Times shown in ' + displayZone;
+      }
+
+      function updateControls() {
+        var isDay = state.view === 'day';
+        els.viewDayBtn.classList.toggle('active', isDay);
+        els.viewDayBtn.setAttribute('aria-selected', String(isDay));
+        els.viewWeekBtn.classList.toggle('active', !isDay);
+        els.viewWeekBtn.setAttribute('aria-selected', String(!isDay));
+
+        if (isDay) {
+          els.periodLabel.textContent = dayHeaderFmt.format(parseIsoDate(state.anchor));
+        } else {
+          var mon = mondayOf(state.anchor);
+          var sun = addDays(mon, 6);
+          var monDate = parseIsoDate(mon);
+          var sunDate = parseIsoDate(sun);
+          var startText = monDate.getUTCFullYear() === sunDate.getUTCFullYear()
+            ? shortDateFmt.format(monDate)
+            : shortDateYearFmt.format(monDate);
+          els.periodLabel.textContent = startText + ' \u2013 ' + shortDateYearFmt.format(sunDate);
+        }
+      }
+
+      function ApiError(status, message) {
+        this.status = status;
+        this.message = message;
+      }
+
+      function fetchJson(path, apiKey) {
+        var headers = {};
+        headers[API_KEY_HEADER] = apiKey;
+        return window.fetch(path, {
+          method: 'GET',
+          headers: headers,
+          cache: 'no-store'
+        }).then(function (res) {
+          if (res.status === 401) {
+            throw new ApiError(401, 'Unauthorized');
+          }
+          if (!res.ok) {
+            throw new ApiError(res.status, 'Request to ' + path + ' failed (HTTP ' + res.status + ')');
+          }
+          return res.json();
+        });
+      }
+
+      function buildPresenceBands(entries, dayIso) {
+        var dayStart = zonedMidnightMs(dayIso);
+        var dayEnd = zonedMidnightMs(addDays(dayIso, 1));
+        var raw = [];
+
+        entries.forEach(function (entry) {
+          if (!entry || !entry.windowStart || !entry.windowEnd) {
+            return;
+          }
+          var s = Date.parse(entry.windowStart);
+          var e = Date.parse(entry.windowEnd);
+          if (Number.isNaN(s) || Number.isNaN(e)) {
+            return;
+          }
+          if (e < s) {
+            return;
+          }
+          if (e < dayStart || s >= dayEnd) {
+            return;
+          }
+          var clippedStart = Math.max(s, dayStart);
+          var clippedEnd = Math.min(e, dayEnd);
+          if (clippedEnd < clippedStart) {
+            return;
+          }
+          raw.push({ start: clippedStart, end: clippedEnd });
+        });
+
+        raw.sort(function (a, b) {
+          return a.start - b.start || a.end - b.end;
+        });
+
+        var merged = [];
+        raw.forEach(function (band) {
+          if (merged.length === 0) {
+            merged.push({ start: band.start, end: band.end });
+            return;
+          }
+          var prev = merged[merged.length - 1];
+          if (band.start <= prev.end) {
+            if (band.end > prev.end) {
+              prev.end = band.end;
+            }
+          } else {
+            merged.push({ start: band.start, end: band.end });
+          }
+        });
+
+        return {
+          dayStart: dayStart,
+          dayEnd: dayEnd,
+          bands: merged
+        };
+      }
+
+      function renderDayView(dayIso, entries, events) {
+        var frag = document.createDocumentFragment();
+        var bandInfo = buildPresenceBands(entries, dayIso);
+        var totalBandMinutes = bandInfo.bands.reduce(function (sum, b) {
+          return sum + Math.round((b.end - b.start) / 60000);
+        }, 0);
+
+        // Presence bands card
+        var bandsCard = el('section', { className: 'card', 'aria-label': 'Presence bands' },
+          el('div', { className: 'card-header' },
+            el('h2', { className: 'card-title', text: 'Presence bands' }),
+            el('span', {
+              className: 'card-meta tabular',
+              text: bandInfo.bands.length === 0
+                ? '0 bands'
+                : bandInfo.bands.length + (bandInfo.bands.length === 1 ? ' band' : ' bands')
+                  + ' \u00b7 ' + formatMinutes(totalBandMinutes) + ' covered'
+            })
+          )
+        );
+
+        if (bandInfo.bands.length === 0) {
+          bandsCard.appendChild(el('p', {
+            className: 'empty',
+            text: 'No presence windows recorded for this day.'
+          }));
+        } else {
+          var span = Math.max(1, bandInfo.dayEnd - bandInfo.dayStart);
+          var track = el('div', { className: 'day-track', 'aria-hidden': 'true' });
+          bandInfo.bands.forEach(function (b) {
+            var leftPct = ((b.start - bandInfo.dayStart) / span) * 100;
+            var widthPct = ((b.end - b.start) / span) * 100;
+            track.appendChild(el('div', {
+              className: 'day-track-band',
+              style: {
+                left: leftPct.toFixed(3) + '%',
+                width: Math.max(widthPct, 0.4).toFixed(3) + '%'
+              }
+            }));
+          });
+          var ticks = el('div', { className: 'day-track-ticks tabular', 'aria-hidden': 'true' },
+            el('span', { text: '12 AM' }),
+            el('span', { text: '6 AM' }),
+            el('span', { text: '12 PM' }),
+            el('span', { text: '6 PM' }),
+            el('span', { text: '12 AM' })
+          );
+          bandsCard.appendChild(el('div', { className: 'day-track-wrap' }, track, ticks));
+
+          var rows = el('div', { className: 'band-rows' });
+          bandInfo.bands.forEach(function (b) {
+            var mins = Math.round((b.end - b.start) / 60000);
+            rows.appendChild(el('div', { className: 'band-row tabular' },
+              el('span', {
+                className: 'band-range',
+                text: formatTime(b.start) + ' \u2013 ' + formatTime(b.end)
+              }),
+              el('span', {
+                className: 'band-duration',
+                text: formatMinutes(mins)
+              })
+            ));
+          });
+          bandsCard.appendChild(rows);
+        }
+        frag.appendChild(bandsCard);
+
+        // Chronological timeline card
+        var merged = [];
+        events.forEach(function (ev) {
+          merged.push({
+            kind: 'event',
+            ms: Date.parse(ev.timestamp),
+            id: String(ev.id || ''),
+            data: ev
+          });
+        });
+        entries.forEach(function (entry) {
+          merged.push({
+            kind: 'entry',
+            ms: Date.parse(entry.timestamp),
+            id: String(entry.id || ''),
+            data: entry
+          });
+        });
+        merged.sort(function (a, b) {
+          var am = Number.isNaN(a.ms) ? 0 : a.ms;
+          var bm = Number.isNaN(b.ms) ? 0 : b.ms;
+          if (am !== bm) return am - bm;
+          if (a.kind !== b.kind) return a.kind === 'event' ? -1 : 1;
+          return a.id.localeCompare(b.id);
+        });
+
+        var timelineCard = el('section', { className: 'card', 'aria-label': 'Day timeline' },
+          el('div', { className: 'card-header' },
+            el('h2', { className: 'card-title', text: 'Timeline' }),
+            el('span', {
+              className: 'card-meta tabular',
+              text: entries.length + (entries.length === 1 ? ' check-in' : ' check-ins')
+                + ' \u00b7 ' + events.length + (events.length === 1 ? ' presence event' : ' presence events')
+            })
+          )
+        );
+
+        if (merged.length === 0) {
+          timelineCard.appendChild(el('p', {
+            className: 'empty',
+            text: 'No check-ins or presence events this day.'
+          }));
+        } else {
+          if (entries.length === 0) {
+            timelineCard.appendChild(el('p', {
+              className: 'empty',
+              text: 'No check-ins this day.'
+            }));
+          }
+          var list = el('div', { className: 'timeline-list' });
+          merged.forEach(function (item) {
+            if (item.kind === 'event') {
+              var ev = item.data;
+              list.appendChild(el('div', { className: 'event-item' },
+                el('span', { className: 'event-time tabular', text: formatTime(ev.timestamp) }),
+                el('span', { className: 'event-label' },
+                  el('span', { className: presenceDotClass(ev.type), 'aria-hidden': 'true' }),
+                  el('span', { text: formatPresenceType(ev.type) })
+                )
+              ));
+            } else {
+              var entry = item.data;
+              var hasNotes = typeof entry.notes === 'string' && entry.notes.trim().length > 0;
+              var head = el('div', { className: 'checkin-head' });
+              if (entry.correctsId) {
+                head.appendChild(el('span', {
+                  className: 'badge badge-correction',
+                  text: 'Correction (' + entry.correctsId + ')'
+                }));
+              }
+              if (entry.parsed === false) {
+                head.appendChild(el('span', {
+                  className: 'badge badge-unparsed',
+                  text: 'Unparsed'
+                }));
+              }
+
+              var bodyEl = el('div', { className: 'checkin-body' });
+              if (head.childNodes.length > 0) {
+                bodyEl.appendChild(head);
+              }
+              bodyEl.appendChild(el('p', {
+                className: hasNotes ? 'checkin-notes' : 'checkin-notes empty-notes',
+                text: hasNotes ? entry.notes : '(no notes)'
+              }));
+
+              var metaEl = el('div', { className: 'checkin-meta' });
+              var splits = Array.isArray(entry.splits) ? entry.splits : [];
+              splits.forEach(function (s) {
+                metaEl.appendChild(el('span', {
+                  className: 'chip tabular',
+                  text: String(s.subTaskId) + ' - ' + Number(s.minutes) + 'm'
+                }));
+              });
+              if (entry.windowStart && entry.windowEnd) {
+                metaEl.appendChild(el('span', {
+                  className: 'window-caption tabular',
+                  text: 'Window ' + formatTime(entry.windowStart) + ' \u2013 ' + formatTime(entry.windowEnd)
+                }));
+              }
+              if (metaEl.childNodes.length > 0) {
+                bodyEl.appendChild(metaEl);
+              }
+
+              list.appendChild(el('article', { className: 'checkin-item' },
+                el('div', { className: 'checkin-time tabular', text: formatTime(entry.timestamp) }),
+                bodyEl
+              ));
+            }
+          });
+          timelineCard.appendChild(list);
+        }
+
+        frag.appendChild(timelineCard);
+        els.content.replaceChildren(frag);
+      }
+
+      function renderWeekView(days, dayResults, isCurrentWeek, weekRollup) {
+        var frag = document.createDocumentFragment();
+        var today = todayIso();
+
+        var totalCheckIns = 0;
+        var totalSplitMinutes = 0;
+        dayResults.forEach(function (dr) {
+          totalCheckIns += dr.entries.length;
+          dr.entries.forEach(function (e) {
+            if (Array.isArray(e.splits)) {
+              e.splits.forEach(function (s) {
+                totalSplitMinutes += Number(s.minutes) || 0;
+              });
+            }
+          });
+        });
+
+        var daysCard = el('section', { className: 'card', 'aria-label': 'Week days' },
+          el('div', { className: 'card-header' },
+            el('h2', { className: 'card-title', text: 'Days' }),
+            el('span', {
+              className: 'card-meta tabular',
+              text: totalCheckIns + (totalCheckIns === 1 ? ' check-in' : ' check-ins')
+                + ' \u00b7 ' + formatMinutes(totalSplitMinutes) + ' split time'
+            })
+          )
+        );
+
+        var table = el('div', { className: 'week-table' });
+        days.forEach(function (dayIso, idx) {
+          var dr = dayResults[idx];
+          var entries = dr.entries;
+          var events = dr.events;
+          var dt = parseIsoDate(dayIso);
+
+          var splitMins = 0;
+          var minTs = null;
+          var maxTs = null;
+          entries.forEach(function (e) {
+            var ms = Date.parse(e.timestamp);
+            if (!Number.isNaN(ms)) {
+              if (minTs === null || ms < minTs) minTs = ms;
+              if (maxTs === null || ms > maxTs) maxTs = ms;
+            }
+            if (Array.isArray(e.splits)) {
+              e.splits.forEach(function (s) {
+                splitMins += Number(s.minutes) || 0;
+              });
+            }
+          });
+
+          var rangeText = '\u2014';
+          if (minTs !== null && maxTs !== null) {
+            rangeText = minTs === maxTs
+              ? formatTime(minTs)
+              : formatTime(minTs) + ' \u2013 ' + formatTime(maxTs);
+          }
+
+          var dayLabel = el('span', { className: 'week-day tabular' },
+            el('span', { text: weekdayFmt.format(dt) + ', ' + shortDateFmt.format(dt) }),
+            dayIso === today ? el('span', { className: 'today-pill', text: 'Today' }) : null
+          );
+
+          var row = el('button', {
+            type: 'button',
+            className: dayIso === today ? 'week-row is-today' : 'week-row',
+            onClick: function () {
+              state.view = 'day';
+              state.anchor = dayIso;
+              syncUrl();
+              loadCurrentView();
+            }
+          },
+            dayLabel,
+            el('span', {
+              className: 'week-cell tabular',
+              text: entries.length + (entries.length === 1 ? ' check-in' : ' check-ins')
+            }),
+            el('span', {
+              className: 'week-cell tabular',
+              text: splitMins > 0 ? formatMinutes(splitMins) : '0m'
+            }),
+            el('span', {
+              className: 'week-cell muted tabular',
+              text: rangeText
+            }),
+            el('span', {
+              className: 'week-cell muted right tabular',
+              text: events.length + (events.length === 1 ? ' event' : ' events')
+            })
+          );
+
+          table.appendChild(row);
+        });
+
+        daysCard.appendChild(table);
+        frag.appendChild(daysCard);
+
+        // Weekly rollup card
+        var rollupCard = el('section', { className: 'card', 'aria-label': 'Weekly rollup' });
+        if (!isCurrentWeek) {
+          rollupCard.appendChild(el('div', { className: 'card-header' },
+            el('h2', { className: 'card-title', text: 'Weekly rollup' })
+          ));
+          rollupCard.appendChild(el('div', { className: 'rollup-note' },
+            el('span', { text: 'Rollup totals from /week are available for the current week only.' }),
+            el('button', {
+              type: 'button',
+              text: 'Go to current week',
+              onClick: function () {
+                state.anchor = todayIso();
+                syncUrl();
+                loadCurrentView();
+              }
+            })
+          ));
+        } else {
+          var subTasks = (weekRollup && Array.isArray(weekRollup.subTasks)) ? weekRollup.subTasks : [];
+          var unplanned = (weekRollup && Number(weekRollup.unplannedMinutes)) || 0;
+          var plannedSum = subTasks.reduce(function (acc, st) {
+            return acc + (Number(st.recordedMinutes) || 0);
+          }, 0);
+          var grandTotal = plannedSum + unplanned;
+          var maxMins = Math.max(unplanned, subTasks.reduce(function (m, st) {
+            return Math.max(m, Number(st.recordedMinutes) || 0);
+          }, 0), 1);
+
+          var rangeCaption = (weekRollup && weekRollup.weekStart && weekRollup.weekEnd)
+            ? weekRollup.weekStart + ' \u2013 ' + weekRollup.weekEnd + ' \u00b7 '
+            : '';
+
+          rollupCard.appendChild(el('div', { className: 'card-header' },
+            el('h2', { className: 'card-title', text: 'Weekly rollup' }),
+            el('span', {
+              className: 'card-meta tabular',
+              text: rangeCaption + formatMinutes(grandTotal) + ' total'
+            })
+          ));
+
+          if (subTasks.length === 0 && unplanned === 0) {
+            rollupCard.appendChild(el('p', {
+              className: 'empty',
+              text: 'No rollup time recorded for the current week yet.'
+            }));
+          } else {
+            var rlist = el('div', { className: 'rollup-list' });
+            subTasks.forEach(function (st) {
+              var mins = Number(st.recordedMinutes) || 0;
+              var pct = Math.min(100, (mins / maxMins) * 100);
+              rlist.appendChild(el('div', { className: 'rollup-row' },
+                el('div', { className: 'rollup-name' },
+                  st.subTaskId ? el('span', { className: 'rollup-id', text: String(st.subTaskId) }) : null,
+                  el('span', { className: 'rollup-title', text: String(st.subTaskTitle || st.subTaskId || '') })
+                ),
+                el('span', { className: 'rollup-minutes tabular', text: formatMinutes(mins) + ' (' + mins + 'm)' }),
+                el('div', { className: 'rollup-bar-track', 'aria-hidden': 'true' },
+                  el('div', {
+                    className: 'rollup-bar-fill',
+                    style: { width: pct.toFixed(1) + '%' }
+                  })
+                )
+              ));
+            });
+
+            if (subTasks.length > 0) {
+              rlist.appendChild(el('hr', { className: 'rollup-divider' }));
+            }
+
+            var unplannedPct = Math.min(100, (unplanned / maxMins) * 100);
+            rlist.appendChild(el('div', { className: 'rollup-row' },
+              el('div', { className: 'rollup-name' },
+                el('span', { className: 'rollup-title', text: 'Unplanned' })
+              ),
+              el('span', { className: 'rollup-minutes tabular', text: formatMinutes(unplanned) + ' (' + unplanned + 'm)' }),
+              el('div', { className: 'rollup-bar-track', 'aria-hidden': 'true' },
+                el('div', {
+                  className: 'rollup-bar-fill unplanned',
+                  style: { width: unplannedPct.toFixed(1) + '%' }
+                })
+              )
+            ));
+
+            rollupCard.appendChild(rlist);
+          }
+        }
+        frag.appendChild(rollupCard);
+        els.content.replaceChildren(frag);
+      }
+
+      function loadCurrentView() {
+        var apiKey = getApiKey();
+        if (!apiKey) {
+          showKeyGate('');
+          return;
+        }
+        showApp();
+        updateControls();
+
+        var seq = ++state.requestSeq;
+        els.errorBanner.classList.add('hidden');
+        // Clear previous view so stale data is never shown as current on error.
+        els.content.replaceChildren();
+        els.loading.classList.remove('hidden');
+
+        var promise;
+        if (state.view === 'day') {
+          var dayIso = state.anchor;
+          promise = Promise.all([
+            fetchJson('/entries?day=' + encodeURIComponent(dayIso), apiKey),
+            fetchJson('/events?day=' + encodeURIComponent(dayIso), apiKey)
+          ]).then(function (results) {
+            if (seq !== state.requestSeq) return;
+            var entries = Array.isArray(results[0]) ? results[0] : [];
+            var events = Array.isArray(results[1]) ? results[1] : [];
+            els.loading.classList.add('hidden');
+            renderDayView(dayIso, entries, events);
+          });
+        } else {
+          var mon = mondayOf(state.anchor);
+          var days = weekDays(mon);
+          var isCurrentWeek = mon === mondayOf(todayIso());
+          var dayPromises = days.map(function (d) {
+            return Promise.all([
+              fetchJson('/entries?day=' + encodeURIComponent(d), apiKey),
+              fetchJson('/events?day=' + encodeURIComponent(d), apiKey)
+            ]).then(function (pair) {
+              return {
+                entries: Array.isArray(pair[0]) ? pair[0] : [],
+                events: Array.isArray(pair[1]) ? pair[1] : []
+              };
+            });
+          });
+          var rollupPromise = isCurrentWeek
+            ? fetchJson('/week', apiKey)
+            : Promise.resolve(null);
+
+          promise = Promise.all([Promise.all(dayPromises), rollupPromise]).then(function (results) {
+            if (seq !== state.requestSeq) return;
+            els.loading.classList.add('hidden');
+            renderWeekView(days, results[0], isCurrentWeek, results[1]);
+          });
+        }
+
+        promise.catch(function (err) {
+          if (seq !== state.requestSeq) return;
+          els.loading.classList.add('hidden');
+          els.content.replaceChildren();
+          if (err && err.status === 401) {
+            clearApiKey();
+            showKeyGate('API key was rejected (HTTP 401). Please enter a valid key.');
+            return;
+          }
+          var msg = (err && err.message)
+            ? err.message
+            : 'Could not reach the Heed service.';
+          els.errorMessage.textContent = msg;
+          els.errorBanner.classList.remove('hidden');
+        });
+      }
+
+      // Wire events
+      els.keyForm.addEventListener('submit', function (evt) {
+        evt.preventDefault();
+        var val = els.keyInput.value.trim();
+        if (!val) {
+          els.keyError.textContent = 'Please enter an API key.';
+          els.keyError.classList.remove('hidden');
+          return;
+        }
+        setApiKey(val);
+        els.keyInput.value = '';
+        loadCurrentView();
+      });
+
+      els.forgetKeyBtn.addEventListener('click', function () {
+        clearApiKey();
+        showKeyGate('');
+      });
+
+      els.refreshBtn.addEventListener('click', function () {
+        loadCurrentView();
+      });
+
+      els.retryBtn.addEventListener('click', function () {
+        loadCurrentView();
+      });
+
+      els.viewDayBtn.addEventListener('click', function () {
+        if (state.view === 'day') return;
+        state.view = 'day';
+        syncUrl();
+        loadCurrentView();
+      });
+
+      els.viewWeekBtn.addEventListener('click', function () {
+        if (state.view === 'week') return;
+        state.view = 'week';
+        syncUrl();
+        loadCurrentView();
+      });
+
+      els.prevBtn.addEventListener('click', function () {
+        state.anchor = addDays(state.anchor, state.view === 'day' ? -1 : -7);
+        syncUrl();
+        loadCurrentView();
+      });
+
+      els.nextBtn.addEventListener('click', function () {
+        state.anchor = addDays(state.anchor, state.view === 'day' ? 1 : 7);
+        syncUrl();
+        loadCurrentView();
+      });
+
+      els.todayBtn.addEventListener('click', function () {
+        state.anchor = todayIso();
+        syncUrl();
+        loadCurrentView();
+      });
+
+      initStateFromUrl();
+      syncUrl();
+      if (getApiKey()) {
+        loadCurrentView();
+      } else {
+        showKeyGate('');
+      }
+    })();
+  </script>
+</body>
+</html>

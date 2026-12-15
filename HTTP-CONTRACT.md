@@ -9,7 +9,7 @@ This is a single-user LAN contract. The Java service is authoritative for persis
 ## Transport and common behavior
 
 - Plain HTTP on the trusted LAN; no host discovery in the first release.
-- Every request requires `X-Heed-Api-Key`.
+- Every data request requires `X-Heed-Api-Key` (only `GET /health` and the static `GET /timeline` shell are unauthenticated).
 - Swift reads the key from the first source that supplies one: the `HEED_API_KEY` environment variable, then `~/.config/heed/api-key` (used only when owned by the current user with mode `0600`), then the macOS Keychain (generic password, service `org.dempsay.heed.agent`, account `api-key`) last. If no source has a key, Swift queues locally and warns.
 
 - All JSON requests and JSON responses use `Content-Type: application/json`.
@@ -101,6 +101,29 @@ Example response for a partially accepted batch:
 }
 ```
 
+## `GET /events?day=`
+
+Read-only, authenticated endpoint returning presence transitions for a single day in the service's configured display zone, ordered chronologically ascending.
+
+- `day` is required and accepts `today` or an ISO-8601 date (`yyyy-MM-dd`), both interpreted as calendar days in the service's configured display zone (`HEED_TIME_ZONE`, default `America/Chicago`).
+- `GET /events` without a `day` parameter returns `405` with `Allow: POST`.
+- Malformed `day` values return `400`.
+
+Response (`200`, `Content-Type: application/json`):
+
+```json
+[
+  {
+    "id": "event-uuid",
+    "type": "active",
+    "timestamp": "2026-12-08T15:30:00Z",
+    "zone": "America/Chicago"
+  }
+]
+```
+
+`type` is one of `active`, `idle`, `locked`, or `woke`. `timestamp` is an ISO-8601 UTC instant string and `zone` is the IANA zone string.
+
 ## `POST /entries`
 
 Stores a check-in. Swift sends the raw user response in `notes`; `activity` is optional. The backend/Ollama may derive or normalize an activity when it is absent. Raw notes are always preserved, including when Ollama is unavailable.
@@ -134,6 +157,36 @@ Window rules:
 - If referenced events have not arrived or cannot reconstruct a window, the backend accepts the entry and uses the submitted bounds as fallback.
 - If referenced events arrive later and produce a different window, the original entry and client bounds remain unchanged; an internal reconciliation record preserves the later event-derived result.
 
+## `GET /entries?day=`
+
+Read-only, authenticated endpoint returning persisted check-in entries for a single day in the service's configured display zone, ordered newest first.
+
+- `day` is required and accepts `today` or an ISO-8601 date (`yyyy-MM-dd`), both interpreted as calendar days in the service's configured display zone (`HEED_TIME_ZONE`, default `America/Chicago`).
+- `GET /entries` without a `day` parameter returns `405` with `Allow: POST`.
+- Malformed `day` values return `400`.
+
+Response (`200`, `Content-Type: application/json`):
+
+```json
+[
+  {
+    "id": "entry-uuid",
+    "timestamp": "2026-12-08T15:30:00Z",
+    "notes": "Updated HAProxy configuration",
+    "windowStart": "2026-12-08T14:45:00Z",
+    "windowEnd": "2026-12-08T15:30:00Z",
+    "zone": "America/Chicago",
+    "splits": [
+      {"subTaskId": "SP-12", "minutes": 45}
+    ],
+    "correctsId": "prior-entry-uuid",
+    "parsed": true
+  }
+]
+```
+
+`timestamp`, `windowStart`, and `windowEnd` are ISO-8601 UTC strings; `zone` is the IANA zone string; `splits` is an array of `{subTaskId, minutes}` (empty array when unsplit, numeric minutes); `correctsId` is omitted when null; `parsed` is a boolean indicating whether Ollama structured the entry's notes.
+
 ## `POST /replies`
 
 Queues a response to a due prompt. Swift presents the user with a duration when `in-a-meeting` is selected: 15-minute increments from 15 through 120 minutes.
@@ -152,7 +205,29 @@ Queues a response to a due prompt. Swift presents the user with a duration when 
 
 ## `GET /week`
 
-Returns the current weekly rollup JSON. The endpoint is read-only and authenticated. The exact report shape is service-owned for the first release; Swift may display it but does not depend on it for prompting.
+Returns the **current week's** rollup JSON (Monday through Sunday in the service's configured working-hours zone). The endpoint is read-only, authenticated, and covers the current week only (there is no week query parameter). Swift may display it but does not depend on it for prompting.
+
+Response (`200`, `Content-Type: application/json`):
+
+```json
+{
+  "weekStart": "2026-12-07",
+  "weekEnd": "2026-12-13",
+  "subTasks": [
+    {"subTaskId": "SP-12", "subTaskTitle": "Lab 1 migration", "recordedMinutes": 60}
+  ],
+  "unplannedMinutes": 15
+}
+```
+
+## `GET /timeline`
+
+Unauthenticated, read-only endpoint serving the self-contained day/week timeline web page shell (`Content-Type: text/html; charset=utf-8`, `Cache-Control: no-store`). Non-`GET` methods return `405` with `Allow: GET`.
+
+- The served HTML shell carries no user data.
+- The served shell injects the service's configured display zone (`HEED_TIME_ZONE`, default `America/Chicago` — the same zone used by `GET /entries?day=`, `GET /events?day=`, and `GET /week`) into page metadata (`<meta name="heed-display-zone" content="...">`).
+- All timeline calendar semantics — "today", week boundaries (Monday–Sunday), URL `?date=yyyy-MM-dd` parameters, `?day=` query parameters sent to `/entries` and `/events`, presence day-track boundaries (including DST transitions), and rendered timestamps — operate in the service's configured display zone rather than the browser's local timezone.
+- The browser prompts for the API key once, keeps it in `sessionStorage` only (never in URLs), and sends it via the `X-Heed-Api-Key` header on all fetches to `/entries?day=`, `/events?day=`, and `/week`.
 
 ## Offline behavior
 
