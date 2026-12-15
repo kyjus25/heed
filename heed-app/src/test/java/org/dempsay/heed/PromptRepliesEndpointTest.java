@@ -121,6 +121,7 @@ public class PromptRepliesEndpointTest {
                 {
                   "id": "reply-2",
                   "kind": "in-a-meeting",
+                   "durationMinutes": 45,
                   "timestamp": "2026-12-07T15:10:00Z",
                   "zone": "America/Chicago"
                 }

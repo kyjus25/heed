@@ -90,6 +90,7 @@ public final class PromptRepliesEndpoint implements HttpHandler {
         return new PromptReply(
                 wire.id(),
                 ReplyKind.fromWire(wire.kind()),
+                wire.durationMinutes(),
                 Instant.parse(wire.timestamp()),
                 ZoneId.of(wire.zone()));
     }
@@ -132,6 +133,6 @@ public final class PromptRepliesEndpoint implements HttpHandler {
 
     // Wire shape of one posted reply; string fields so a bad value fails
     // parsing instead of binding half-converted.
-    record ReplyWire(String id, String kind, String timestamp, String zone) {
+    record ReplyWire(String id, String kind, Integer durationMinutes, String timestamp, String zone) {
     }
 }

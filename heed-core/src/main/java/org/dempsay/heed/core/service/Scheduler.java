@@ -222,6 +222,8 @@ public final class Scheduler {
         return replies.stream()
                 .filter(reply -> reply.kind() == ReplyKind.IN_A_MEETING)
                 .filter(reply -> !reply.timestamp().isAfter(studioNow))
+                .filter(reply -> studioNow.isBefore(reply.timestamp()
+                        .plusSeconds(reply.durationMinutes().longValue() * 60L)))
                 .anyMatch(reply -> entries.stream()
                         .noneMatch(entry -> !entry.timestamp().isBefore(reply.timestamp())));
     }
