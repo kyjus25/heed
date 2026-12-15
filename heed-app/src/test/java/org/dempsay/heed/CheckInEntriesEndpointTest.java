@@ -415,6 +415,31 @@ public class CheckInEntriesEndpointTest {
     }
 
     /**
+     * The history view serializes split durations as minute counts rather than
+     * exposing Java's internal Duration representation.
+     *
+     * @since 1.0.0
+     */
+    @Test
+    public void historySerializesSplitMinutes() throws Exception {
+        seedEvents(
+                event("evt-start", PresenceEventType.ACTIVE, Instant.parse("2026-12-07T14:00:00Z")),
+                event("evt-end", PresenceEventType.IDLE, Instant.parse("2026-12-07T14:45:00Z")));
+        assertEquals(200, post("""
+                {
+                  "id": "entry-history",
+                  "timestamp": "2026-12-07T14:45:00Z",
+                  "zone": "America/Chicago",
+                  "notes": "history",
+                  "splits": [{"subTaskId": "st-1", "minutes": 45}]
+                }
+                """, "test-api-key"));
+        final HttpResponse<String> response = getPath("/entries?day=2026-12-07", "test-api-key");
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"minutes\":45"));
+    }
+
+    /**
      * Any method other than POST is rejected with 405 before the body
      * is read or parsed: a GET no longer reaches the parser and gets a
      * 400. The response carries the contract's {@code Allow} header
@@ -694,10 +719,18 @@ public class CheckInEntriesEndpointTest {
         return response.statusCode();
     }
 
+    private HttpResponse<String> getToday(final String apiKey) throws Exception {
+        return getPath("/entries?day=today", apiKey);
+    }
+
     private HttpResponse<String> get(final String apiKey) throws Exception {
+        return getPath("/entries", apiKey);
+    }
+
+    private HttpResponse<String> getPath(final String path, final String apiKey) throws Exception {
         final HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(
                 "http://" + adapter.address().getHostString()
-                        + ":" + adapter.address().getPort() + "/entries"))
+                        + ":" + adapter.address().getPort() + path))
                 .GET();
         if (Objects.nonNull(apiKey)) {
             builder.header(ApiKeys.HEADER, apiKey);

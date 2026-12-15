@@ -333,8 +333,14 @@ public final class CheckInEntriesEndpoint implements HttpHandler {
     }
 }
 
-    record EntryView(String id, Instant timestamp, String notes, List<SubTaskSplit> splits) {
+    record EntryView(String id, String timestamp, String notes, List<SplitView> splits) {
         static EntryView from(final CheckInEntry entry) {
-            return new EntryView(entry.id(), entry.timestamp(), entry.notes(), entry.splits());
+            final List<SplitView> mapped = entry.splits().stream()
+                    .map(split -> new SplitView(split.subTaskId(), split.minutes().toMinutes()))
+                    .toList();
+            return new EntryView(entry.id(), entry.timestamp().toString(), entry.notes(), mapped);
         }
+    }
+
+    record SplitView(String subTaskId, long minutes) {
     }
