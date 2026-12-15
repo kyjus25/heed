@@ -483,6 +483,6 @@ public class SchedulerTest {
 
     private static PromptReply reply(final ReplyKind kind, final String timestamp) {
         return new PromptReply("reply@" + kind + "@" + timestamp, kind,
-                Instant.parse(timestamp), ZONE);
+                kind == ReplyKind.IN_A_MEETING ? 60 : null, Instant.parse(timestamp), ZONE);
     }
 }

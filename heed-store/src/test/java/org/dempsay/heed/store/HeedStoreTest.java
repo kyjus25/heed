@@ -185,9 +185,9 @@ public class HeedStoreTest {
     @Test
     public void promptRepliesAppendFindAllAndFindById() {
         final PromptReply snooze = new PromptReply(
-                "reply-1", ReplyKind.SNOOZE_15, T0, ZONE);
+                "reply-1", ReplyKind.SNOOZE_15, null, T0, ZONE);
         final PromptReply meeting = new PromptReply(
-                "reply-2", ReplyKind.IN_A_MEETING, T0.plusSeconds(60), ZONE);
+                "reply-2", ReplyKind.IN_A_MEETING, 45, T0.plusSeconds(60), ZONE);
 
         final ExceptionalResponse<PromptReply> appended = replies.append(snooze);
         assertTrue(appended.wasNoError());
