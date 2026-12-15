@@ -11,6 +11,7 @@ import SwiftUI
 public final class MenuBarPromptController {
     private let center: PromptCenter
     private let syncStatus: SyncStatusModel
+    private let onOpenTimeline: (@MainActor () -> Void)?
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
     private var pendingObservation: AnyCancellable?
@@ -18,12 +19,28 @@ public final class MenuBarPromptController {
 
     /// Creates the status item and popover for a prompt center and the sync
     /// status it should warn about.
-    public init(center: PromptCenter, syncStatus: SyncStatusModel) {
+    public init(center: PromptCenter,
+                syncStatus: SyncStatusModel,
+                onOpenTimeline: (@MainActor () -> Void)? = nil) {
         self.center = center
         self.syncStatus = syncStatus
+        self.onOpenTimeline = onOpenTimeline
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: PromptPopoverView(center: center, syncStatus: syncStatus))
+        let openTimelineAction: (@MainActor () -> Void)?
+        if onOpenTimeline != nil {
+            openTimelineAction = { @MainActor [weak self] in
+                guard let self else { return }
+                self.openTimeline()
+            }
+        } else {
+            openTimelineAction = nil
+        }
+        popover.contentViewController = NSHostingController(
+            rootView: PromptPopoverView(
+                center: center,
+                syncStatus: syncStatus,
+                onOpenTimeline: openTimelineAction))
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
         pendingObservation = center.$pending.sink { [weak self] pending in
@@ -58,6 +75,11 @@ public final class MenuBarPromptController {
         }
     }
 
+    private func openTimeline() {
+        popover.performClose(nil)
+        onOpenTimeline?()
+    }
+
     private func updateBadge(hasPending: Bool, warning: String?) {
         guard let button = statusItem.button else { return }
         button.image = HeedIcon.menuBarImage(hasPending: hasPending, warning: warning)
@@ -72,6 +94,7 @@ public final class MenuBarPromptController {
 struct PromptPopoverView: View {
     @ObservedObject var center: PromptCenter
     @ObservedObject var syncStatus: SyncStatusModel
+    let onOpenTimeline: (@MainActor () -> Void)?
     @State private var notes = ""
     @State private var initializedPromptID: String?
 
@@ -118,6 +141,9 @@ struct PromptPopoverView: View {
                 }
             }
             Divider()
+            if let onOpenTimeline {
+                Button("Timeline", action: onOpenTimeline)
+            }
             Button("Quit Heed") {
                 NSApp.terminate(nil)
             }

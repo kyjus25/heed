@@ -16,9 +16,19 @@ struct ServiceTransport: Sendable {
     /// key cannot be read.
     func perform(method: String,
                  path: String,
+                 query: [URLQueryItem] = [],
                  headers: [String: String] = [:],
                  body: Data? = nil) async throws -> Data {
-        let url = baseURL.appendingPathComponent(path)
+        let endpoint = baseURL.appendingPathComponent(path)
+        let url: URL
+        if query.isEmpty {
+            url = endpoint
+        } else if var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) {
+            components.queryItems = (components.queryItems ?? []) + query
+            url = components.url ?? endpoint
+        } else {
+            url = endpoint
+        }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue(try apiKeyProvider.apiKey(), forHTTPHeaderField: "X-Heed-Api-Key")

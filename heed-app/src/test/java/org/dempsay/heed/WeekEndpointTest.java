@@ -82,7 +82,7 @@ public class WeekEndpointTest {
                 HeedConfig.DEFAULT_INPUT_LULL));
         assertTrue(started.wasNoError());
         adapter = started.response();
-        adapter.createContext("/week", new WeekEndpoint(rollup));
+        adapter.createContext("/week", new WeekEndpoint(rollup, ZONE));
     }
 
     /**
@@ -118,6 +118,7 @@ public class WeekEndpointTest {
         final JsonNode body = MAPPER.readTree(response.body());
         assertEquals("2026-12-07", body.get("weekStart").asText());
         assertEquals("2026-12-13", body.get("weekEnd").asText());
+        assertEquals("America/Chicago", body.get("displayZone").asText());
         assertEquals(0, body.get("unplannedMinutes").asInt());
         assertEquals(1, body.get("subTasks").size());
         final JsonNode subTask = body.get("subTasks").get(0);

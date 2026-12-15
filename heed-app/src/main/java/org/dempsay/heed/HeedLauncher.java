@@ -72,7 +72,8 @@ public final class HeedLauncher {
         adapter.createContext("/replies", new PromptRepliesEndpoint(replies, clock,
                 config.maxClockSkew()));
         adapter.createContext("/week", new WeekEndpoint(new WeeklyRollup(entries,
-                mappings, rollupCatalog, config.workingHours(), clock)));
+                mappings, rollupCatalog, config.workingHours(), clock),
+                config.workingHours().zone()));
         Runtime.getRuntime().addShutdownHook(new Thread(STOP::countDown));
         STOP.await();
         adapter.close();

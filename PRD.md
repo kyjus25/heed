@@ -31,7 +31,7 @@ The first release does **not**:
 - Write to Jira automatically (worklog sync is a later release)
 - Track applications, windows, or keystroke content
 - Support multiple users or devices
-- Provide a web UI beyond the read-only backend timeline view (issue #23) (rollup is CLI/agent-readable first)
+- Provide a UI beyond the read-only backend timeline view (issue #23) and the read-only Swift menu-bar timeline window (issue #24) (rollup is CLI/agent-readable first)
 
 ## 2. Problem
 

@@ -216,9 +216,12 @@ Response (`200`, `Content-Type: application/json`):
   "subTasks": [
     {"subTaskId": "SP-12", "subTaskTitle": "Lab 1 migration", "recordedMinutes": 60}
   ],
-  "unplannedMinutes": 15
+  "unplannedMinutes": 15,
+  "displayZone": "America/Chicago"
 }
 ```
+
+`displayZone` is the service's configured display zone (`HEED_TIME_ZONE`, default `America/Chicago`, with `"Z"` normalized to `"UTC"`), the same zone used by `GET /entries?day=`, `GET /events?day=`, and the `GET /timeline` shell. The native Swift timeline window resolves its zone from `GET /week` before issuing any day query and performs all calendar math and rendering in that zone.
 
 ## `GET /timeline`
 

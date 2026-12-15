@@ -71,7 +71,13 @@ struct HeedAgentMain {
 
         let prompter = UserNotificationPrompter()
         let center = PromptCenter(notifier: prompter, answerer: coordinator)
-        let menuBar = MenuBarPromptController(center: center, syncStatus: syncStatus)
+        let timelineFetcher = HttpTimelineFetcher(baseURL: baseURL, apiKeyProvider: apiKeyProvider)
+        let timelineViewModel = TimelineViewModel(fetcher: timelineFetcher)
+        let timelineWindow = TimelineWindowController(viewModel: timelineViewModel)
+        let menuBar = MenuBarPromptController(
+            center: center,
+            syncStatus: syncStatus,
+            onOpenTimeline: { timelineWindow.show() })
         let poller = StatePoller(
             fetcher: HttpStateFetcher(baseURL: baseURL, apiKeyProvider: apiKeyProvider),
             configStore: configStore,
@@ -107,7 +113,7 @@ struct HeedAgentMain {
         // warning and keeps queueing locally.
         Task { await poller.run() }
         Task { await offlineScheduler.run() }
-        withExtendedLifetime((observer, menuBar)) {
+        withExtendedLifetime((observer, menuBar, timelineWindow)) {
             app.run()
         }
     }

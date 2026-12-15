@@ -2,6 +2,7 @@ package org.dempsay.heed;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 
@@ -17,8 +18,9 @@ import org.dempsay.utils.exceptional.api.ExceptionalSupplier;
 
 /**
  * Handles {@code GET /week}: the current week's rollup as JSON — the
- * planned SP sub-tasks with the time recorded against each, plus the
- * unplanned time (TODO item 12, FR-7).
+ * planned SP sub-tasks with the time recorded against each, the
+ * unplanned time, and the service's configured display zone
+ * (TODO item 12, FR-7, issue #24).
  *
  * <p>API-key authentication is inherited from
  * {@link HttpAdapter#createContext(String, HttpHandler)}: requests
@@ -33,15 +35,19 @@ public final class WeekEndpoint implements HttpHandler {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final WeeklyRollup rollup;
+    private final ZoneId displayZone;
 
     /**
-     * Creates an endpoint reading through the given rollup.
+     * Creates an endpoint reading through the given rollup and reporting
+     * the service's configured display zone in each response.
      *
      * @param rollup the weekly rollup service
-     * @since 1.0.0
+     * @param displayZone configured service display zone
+     * @since 1.1.0
      */
-    public WeekEndpoint(final WeeklyRollup rollup) {
+    public WeekEndpoint(final WeeklyRollup rollup, final ZoneId displayZone) {
         this.rollup = Objects.requireNonNull(rollup, "rollup");
+        this.displayZone = Objects.requireNonNull(displayZone, "displayZone");
     }
 
     @Override
@@ -60,10 +66,13 @@ public final class WeekEndpoint implements HttpHandler {
     }
 
     private ExceptionalResponse<byte[]> render(final WeeklyReport report) {
+        // Normalize ZoneOffset.UTC ("Z") to "UTC" so clients always receive
+        // a valid IANA timeZone identifier (same normalization as TimelineEndpoint).
+        final String zoneId = "Z".equals(displayZone.getId()) ? "UTC" : displayZone.getId();
         return ExceptionalSupplier.of(() -> MAPPER.writeValueAsBytes(
                 new WeekWire(report.weekStart().toString(),
                         report.weekEnd().toString(), report.subTasks(),
-                        report.unplannedMinutes()))).execute();
+                        report.unplannedMinutes(), zoneId))).execute();
     }
 
     private static void send(final HttpExchange exchange, final int status) throws IOException {
@@ -85,6 +94,7 @@ public final class WeekEndpoint implements HttpHandler {
     // field order.
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record WeekWire(String weekStart, String weekEnd,
-            List<WeeklyReport.SubTaskTime> subTasks, long unplannedMinutes) {
+            List<WeeklyReport.SubTaskTime> subTasks, long unplannedMinutes,
+            String displayZone) {
     }
 }
