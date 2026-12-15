@@ -7,9 +7,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -91,6 +93,7 @@ public final class CheckInEntriesEndpoint implements HttpHandler {
      * @param clock clock supplying the current instant for the skew guard
      * @param maxClockSkew tolerated deviation between agent and Studio clocks
      * @param ollama client parsing the notes into structured records
+     * @param displayZone zone used to resolve day queries
      * @since 1.0.0
      */
     public CheckInEntriesEndpoint(final CheckInEntryStore store,
@@ -238,7 +241,7 @@ public final class CheckInEntriesEndpoint implements HttpHandler {
 
     private static String query(final HttpExchange exchange, final String name) {
         return exchange.getRequestURI().getQuery() == null ? null
-                : java.util.Arrays.stream(exchange.getRequestURI().getQuery().split("&"))
+                : Arrays.stream(exchange.getRequestURI().getQuery().split("&"))
                         .map(part -> part.split("=", 2))
                         .filter(part -> part.length == 2 && name.equals(part[0]))
                         .map(part -> part[1])
@@ -331,10 +334,38 @@ public final class CheckInEntriesEndpoint implements HttpHandler {
             Objects.requireNonNull(splits, "splits");
         }
     }
-}
 
-    record EntryView(String id, Instant timestamp, String notes, List<SubTaskSplit> splits) {
+    // Wire shape of one returned entry; ISO-8601 strings and long
+    // minutes so a plain ObjectMapper serializes without JavaTimeModule.
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record EntryView(
+            String id,
+            String timestamp,
+            String notes,
+            String windowStart,
+            String windowEnd,
+            String zone,
+            List<SplitView> splits,
+            String correctsId,
+            boolean parsed) {
+
         static EntryView from(final CheckInEntry entry) {
-            return new EntryView(entry.id(), entry.timestamp(), entry.notes(), entry.splits());
+            final List<SplitView> splits = entry.splits().stream()
+                    .map(split -> new SplitView(split.subTaskId(), split.minutes().toMinutes()))
+                    .toList();
+            return new EntryView(
+                    entry.id(),
+                    entry.timestamp().toString(),
+                    entry.notes(),
+                    entry.windowStart().toString(),
+                    entry.windowEnd().toString(),
+                    entry.zone().getId(),
+                    splits,
+                    entry.correctsId(),
+                    entry.parsed());
         }
     }
+
+    record SplitView(String subTaskId, long minutes) {
+    }
+}

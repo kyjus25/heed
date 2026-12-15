@@ -17,6 +17,9 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -45,6 +48,8 @@ import org.dempsay.utils.exceptional.api.ExceptionalResponse;
  * @since 1.0.0
  */
 public class PresenceEventsEndpointTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private PresenceEventStore store;
     private CheckInEntryStore checkInEntries;
@@ -391,6 +396,122 @@ public class PresenceEventsEndpointTest {
         assertEquals(500, response.statusCode());
     }
 
+    /**
+     * {@code GET /events?day=} filters events to the requested day in
+     * the display zone and returns them in chronological ascending
+     * order (issue #23).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void getDayReturnsFilteredEventsInChronologicalOrder() throws Exception {
+        final String batch = """
+                [
+                  {"id": "evt-late", "type": "locked", "timestamp": "2026-12-07T18:30:00Z", "zone": "America/Chicago"},
+                  {"id": "evt-early", "type": "active", "timestamp": "2026-12-07T14:00:00Z", "zone": "America/Chicago"},
+                  {"id": "evt-mid", "type": "idle", "timestamp": "2026-12-07T14:15:00Z", "zone": "America/Chicago"},
+                  {"id": "evt-other-day", "type": "woke", "timestamp": "2026-12-08T08:05:00Z", "zone": "America/Chicago"}
+                ]
+                """;
+        assertEquals(200, post(batch, "test-api-key"));
+
+        final HttpResponse<String> response = getDay("2026-12-07", "test-api-key");
+        assertEquals(200, response.statusCode());
+        assertEquals("application/json",
+                response.headers().firstValue("Content-Type").orElse(""));
+
+        final JsonNode body = MAPPER.readTree(response.body());
+        assertTrue(body.isArray());
+        assertEquals(3, body.size());
+        assertEquals("evt-early", body.get(0).get("id").asText());
+        assertEquals("active", body.get(0).get("type").asText());
+        assertEquals("2026-12-07T14:00:00Z", body.get(0).get("timestamp").asText());
+        assertEquals("America/Chicago", body.get(0).get("zone").asText());
+
+        assertEquals("evt-mid", body.get(1).get("id").asText());
+        assertEquals("idle", body.get(1).get("type").asText());
+        assertEquals("2026-12-07T14:15:00Z", body.get(1).get("timestamp").asText());
+
+        assertEquals("evt-late", body.get(2).get("id").asText());
+        assertEquals("locked", body.get(2).get("type").asText());
+        assertEquals("2026-12-07T18:30:00Z", body.get(2).get("timestamp").asText());
+    }
+
+    /**
+     * {@code GET /events?day=today} resolves {@code today} and filters
+     * event timestamps in the configured display zone (issue #23).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void getDayResolvesTodayInDisplayZone() throws Exception {
+        final HeedStoreGraph zoned = HeedStoreFactory.create(false, null);
+        final PresenceEventStore zonedStore = zoned.presenceEvents();
+        final ZoneId chicago = ZoneId.of("America/Chicago");
+        // 2026-12-08T03:00:00Z is 2026-12-07 21:00 CST in Chicago.
+        final Clock clock = Clock.fixed(Instant.parse("2026-12-08T03:00:00Z"), ZoneOffset.UTC);
+        final ExceptionalResponse<HttpAdapter> started = HttpAdapter.start(new HeedConfig(
+                InetAddress.getLoopbackAddress(),
+                0,
+                WorkingHours.defaults(),
+                HeedConfig.DEFAULT_OLLAMA_URL,
+                "test-api-key",
+                HeedConfig.DEFAULT_IDLE_THRESHOLD,
+                HeedConfig.DEFAULT_MAX_CLOCK_SKEW,
+                HeedConfig.DEFAULT_INPUT_LULL));
+        assertTrue(started.wasNoError());
+        final HttpAdapter zonedAdapter = started.response();
+        zonedAdapter.createContext("/events", new PresenceEventsEndpoint(zonedStore, clock,
+                HeedConfig.DEFAULT_MAX_CLOCK_SKEW,
+                new DailySummarizer(zoned.entries(),
+                        zoned.mappings(),
+                        new FakeSubTaskCatalog(),
+                        zoned.summaries(),
+                        zoned.unmatchedPosts(),
+                        WorkingHours.defaults(), clock),
+                chicago));
+        try {
+            assertEquals(200, postTo(zonedAdapter, """
+                    [
+                      {"id": "evt-late-cst", "type": "woke", "timestamp": "2026-12-08T02:30:00Z", "zone": "America/Chicago"},
+                      {"id": "evt-prev-cst", "type": "active", "timestamp": "2026-12-07T02:30:00Z", "zone": "America/Chicago"}
+                    ]
+                    """, "test-api-key"));
+
+            final HttpResponse<String> response = getDayFrom(zonedAdapter, "today", "test-api-key");
+            assertEquals(200, response.statusCode());
+            final JsonNode body = MAPPER.readTree(response.body());
+            assertEquals(1, body.size());
+            assertEquals("evt-late-cst", body.get(0).get("id").asText());
+            assertEquals("woke", body.get(0).get("type").asText());
+        } finally {
+            zonedAdapter.close();
+        }
+    }
+
+    /**
+     * Malformed {@code day} query values are rejected with 400 (issue #23).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void getDayRejectsMalformedDayWith400() throws Exception {
+        assertEquals(400, getDay("not-a-date", "test-api-key").statusCode());
+        assertEquals(400, getDay("", "test-api-key").statusCode());
+    }
+
+    /**
+     * {@code GET /events?day=} requires a valid API key before the
+     * handler runs (issue #23).
+     *
+     * @since 1.1.0
+     */
+    @Test
+    public void getDayRequiresApiKey() throws Exception {
+        assertEquals(401, getDay("2026-12-07", null).statusCode());
+        assertEquals(401, getDay("2026-12-07", "wrong-key").statusCode());
+    }
+
     private int post(final String body, final String apiKey) throws Exception {
         return postTo(adapter, body, apiKey);
     }
@@ -413,6 +534,23 @@ public class PresenceEventsEndpointTest {
         final HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(
                 "http://" + adapter.address().getHostString()
                         + ":" + adapter.address().getPort() + "/events"))
+                .GET();
+        if (Objects.nonNull(apiKey)) {
+            builder.header(ApiKeys.HEADER, apiKey);
+        }
+        return HttpClient.newHttpClient()
+                .send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> getDay(final String day, final String apiKey) throws Exception {
+        return getDayFrom(adapter, day, apiKey);
+    }
+
+    private HttpResponse<String> getDayFrom(final HttpAdapter target,
+            final String day, final String apiKey) throws Exception {
+        final HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(
+                "http://" + target.address().getHostString()
+                        + ":" + target.address().getPort() + "/events?day=" + day))
                 .GET();
         if (Objects.nonNull(apiKey)) {
             builder.header(ApiKeys.HEADER, apiKey);
